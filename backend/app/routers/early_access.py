@@ -1,16 +1,17 @@
 import re
+import secrets
 
-from datetime import datetime
+from datetime import datetime, timezone
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import get_current_admin
+from app.auth import get_current_admin, hash_password, verify_password
 from app.database import get_db
-from app.models import EarlyAccessSignup
+from app.models import EarlyAccessPass, EarlyAccessSignup
 from app.services.notify import notify_new_signup
 
 # Deliberately loose: one "@", a dot in the domain, no spaces. Avoids adding
@@ -61,10 +62,36 @@ async def join_early_access(
     return EarlyAccessResponse(ok=True)
 
 
+def _now() -> datetime:
+    # Naive UTC, matching the DateTime columns elsewhere in the schema.
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+# No 0/O/1/I/L so a password read out or retyped from a message is unambiguous.
+_PASS_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+
+def generate_access_password() -> str:
+    """Readable random password like K7QM-4XPA-9RTD (about 59 bits)."""
+    chars = "".join(secrets.choice(_PASS_ALPHABET) for _ in range(12))
+    return "-".join(chars[i : i + 4] for i in range(0, 12, 4))
+
+
+def _normalize_email(v: str) -> str:
+    v = v.strip().lower()
+    if not _EMAIL_RE.match(v):
+        raise ValueError("Enter a valid email address")
+    return v
+
+
 class EarlyAccessSignupResponse(BaseModel):
     email: str
     source: str | None
-    created_at: datetime
+    created_at: datetime | None
+    # "approved", "revoked", or None when no password has been given yet.
+    access: str | None = None
+    approved_at: datetime | None = None
+    last_used_at: datetime | None = None
 
 
 @router.get("", response_model=list[EarlyAccessSignupResponse])
@@ -74,14 +101,140 @@ async def list_early_access(
     db: AsyncSession = Depends(get_db),
     _admin: dict = Depends(get_current_admin),
 ):
-    """Admin-only: the waitlist, newest first."""
-    rows = await db.scalars(
-        select(EarlyAccessSignup)
-        .order_by(EarlyAccessSignup.created_at.desc(), EarlyAccessSignup.id.desc())
-        .offset(skip)
-        .limit(limit)
+    """Admin-only: the waitlist, newest first, with each person's access
+    status. People approved directly (never signed up) are listed first."""
+    rows = list(
+        await db.scalars(
+            select(EarlyAccessSignup)
+            .order_by(EarlyAccessSignup.created_at.desc(), EarlyAccessSignup.id.desc())
+            .offset(skip)
+            .limit(limit)
+        )
     )
-    return [
-        EarlyAccessSignupResponse(email=r.email, source=r.source, created_at=r.created_at)
-        for r in rows
-    ]
+    passes = {p.email: p for p in await db.scalars(select(EarlyAccessPass))}
+
+    def status(email: str) -> dict:
+        p = passes.get(email)
+        if p is None:
+            return {}
+        return {
+            "access": "revoked" if p.revoked_at else "approved",
+            "approved_at": p.created_at,
+            "last_used_at": p.last_used_at,
+        }
+
+    out = []
+    if skip == 0:
+        all_signups = set(await db.scalars(select(EarlyAccessSignup.email)))
+        for p in sorted(passes.values(), key=lambda p: p.id, reverse=True):
+            if p.email not in all_signups:
+                out.append(
+                    EarlyAccessSignupResponse(
+                        email=p.email, source="invited", created_at=p.created_at, **status(p.email)
+                    )
+                )
+    for r in rows:
+        out.append(
+            EarlyAccessSignupResponse(
+                email=r.email, source=r.source, created_at=r.created_at, **status(r.email)
+            )
+        )
+    return out
+
+
+class ApproveRequest(BaseModel):
+    email: str = Field(max_length=320)
+    # Leave empty to have one generated.
+    password: str | None = Field(default=None, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def _valid_email(cls, v: str) -> str:
+        return _normalize_email(v)
+
+    @field_validator("password")
+    @classmethod
+    def _valid_password(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        v = v.strip()
+        if not v:
+            return None
+        if len(v) < 8:
+            raise ValueError("Password must be at least 8 characters")
+        return v
+
+
+class ApproveResponse(BaseModel):
+    email: str
+    password: str
+
+
+@router.post("/approve", response_model=ApproveResponse)
+async def approve_early_access(
+    body: ApproveRequest,
+    db: AsyncSession = Depends(get_db),
+    _admin: dict = Depends(get_current_admin),
+):
+    """Admin-only: give someone their own access password. Approving the
+    same address again replaces their password and lifts any revoke. The
+    plain password is returned once, here, and only its hash is stored."""
+    password = body.password or generate_access_password()
+    existing = await db.scalar(select(EarlyAccessPass).where(EarlyAccessPass.email == body.email))
+    if existing is None:
+        db.add(EarlyAccessPass(email=body.email, password_hash=hash_password(password)))
+    else:
+        existing.password_hash = hash_password(password)
+        existing.revoked_at = None
+        existing.created_at = _now()
+    await db.commit()
+    return ApproveResponse(email=body.email, password=password)
+
+
+class EmailOnly(BaseModel):
+    email: str = Field(max_length=320)
+
+    @field_validator("email")
+    @classmethod
+    def _valid_email(cls, v: str) -> str:
+        return _normalize_email(v)
+
+
+@router.post("/revoke", response_model=EarlyAccessResponse)
+async def revoke_early_access(
+    body: EmailOnly,
+    db: AsyncSession = Depends(get_db),
+    _admin: dict = Depends(get_current_admin),
+):
+    """Admin-only: stop someone's access password from working."""
+    p = await db.scalar(select(EarlyAccessPass).where(EarlyAccessPass.email == body.email))
+    if p is None:
+        raise HTTPException(status_code=404, detail="No access password for that email")
+    p.revoked_at = _now()
+    await db.commit()
+    return EarlyAccessResponse(ok=True)
+
+
+class VerifyRequest(BaseModel):
+    email: str = Field(max_length=320)
+    password: str = Field(max_length=128)
+
+
+# Checked against when the email has no pass, so a wrong email takes as
+# long as a wrong password and the timing doesn't reveal who is approved.
+_DUMMY_HASH = hash_password(generate_access_password())
+
+
+@router.post("/verify", response_model=EarlyAccessResponse)
+async def verify_early_access(body: VerifyRequest, db: AsyncSession = Depends(get_db)):
+    """Public: check an approved person's email and access password. Called
+    by the frontend's preview-login route before it lets them in."""
+    email = body.email.strip().lower()
+    password = body.password.strip()
+    p = await db.scalar(select(EarlyAccessPass).where(EarlyAccessPass.email == email))
+    ok = verify_password(password, p.password_hash if p else _DUMMY_HASH)
+    if not ok or p is None or p.revoked_at is not None:
+        raise HTTPException(status_code=401, detail="Incorrect email or password")
+    p.last_used_at = _now()
+    await db.commit()
+    return EarlyAccessResponse(ok=True)

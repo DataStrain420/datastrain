@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     RESEND_API_KEY: str = ""
     SIGNUP_NOTIFY_EMAIL: str = ""
     SIGNUP_NOTIFY_FROM: str = "DataStrain <onboarding@resend.dev>"
+    # Public site address, used for links in sign-up pings.
+    SITE_URL: str = "https://www.datastrain.co.uk"
 
     @property
     def is_sqlite(self) -> bool:

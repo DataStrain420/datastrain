@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ACCESS_COOKIE, hasPreviewAccess } from "@/lib/preview-access";
 
 /**
  * Preview password gate.
@@ -9,19 +10,24 @@ import { NextRequest, NextResponse } from "next/server";
  * While the gate is on, "/" is public: visitors without the cookie see the
  * landing page (/welcome) with its early-access sign-up and a link to the
  * password screen. Every other page still needs the password.
+ *
+ * Access is either the shared PREVIEW_PASSWORD or a personal password the
+ * owner gave an approved early-access member (see lib/preview-access.ts).
  */
 
 const PREVIEW_PASSWORD = process.env.PREVIEW_PASSWORD || "";
-const COOKIE_NAME = "ds_preview_access";
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   // If no preview password is set, allow all traffic
   if (!PREVIEW_PASSWORD) {
     return NextResponse.next();
   }
 
   const { pathname } = request.nextUrl;
-  const hasAccess = request.cookies.get(COOKIE_NAME)?.value === PREVIEW_PASSWORD;
+  const hasAccess = await hasPreviewAccess(
+    PREVIEW_PASSWORD,
+    request.cookies.get(ACCESS_COOKIE)?.value,
+  );
 
   // Public landing page: "/" shows it to anyone without access, at the same URL
   if (pathname === "/" && !hasAccess) {

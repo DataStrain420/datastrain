@@ -12,6 +12,7 @@ const C = brand;
 
 const tabs = [
   { label: "Dashboard", href: "/admin/dashboard", icon: "\u{1F4CA}" },
+  { label: "Early access", href: "/admin/early-access", icon: "\u{1F511}" },
   { label: "Moderation Queue", href: "/admin/queue", icon: "\u{2705}" },
   { label: "Reports", href: "/admin/reports", icon: "\u{1F6A9}" },
   { label: "Strains", href: "/admin/strains", icon: "\u{1F33F}" },

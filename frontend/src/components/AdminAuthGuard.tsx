@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { brand } from "@/lib/brand";
 
@@ -12,13 +12,15 @@ export default function AdminAuthGuard({
 }) {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     if (loading) return;
     if (!user) {
-      router.push(`/login?redirect=${encodeURIComponent("/admin/dashboard")}`);
+      // Come back to the page asked for (e.g. a sign-up ping's link).
+      router.push(`/login?redirect=${encodeURIComponent(pathname || "/admin/dashboard")}`);
     }
-  }, [user, loading, router]);
+  }, [user, loading, router, pathname]);
 
   if (loading) {
     return (
