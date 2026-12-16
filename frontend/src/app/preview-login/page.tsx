@@ -3,6 +3,7 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
 import { brand } from "@/lib/brand";
 
 const C = brand;
@@ -70,9 +71,9 @@ function PreviewLoginInner() {
           </span>
         </div>
 
-        <h1 className="mb-2 text-lg font-bold text-white">Preview Access</h1>
+        <h1 className="mb-2 text-lg font-bold text-white">Early Access</h1>
         <p className="mb-6 text-sm" style={{ color: C.textMuted }}>
-          This site is currently in preview mode. Enter the access password to continue.
+          DataStrain is open to early-access members. Enter your access password to continue.
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -103,8 +104,12 @@ function PreviewLoginInner() {
           </button>
         </form>
 
-        <p className="mt-6 text-xs" style={{ color: `${C.textMuted}66` }}>
-          Contact hello@datastrain.co.uk for access.
+        <p className="mt-6 text-xs" style={{ color: `${C.textMuted}99` }}>
+          No password yet?{" "}
+          <Link href="/" className="underline underline-offset-2 hover:text-white">
+            Sign up for early access
+          </Link>{" "}
+          or contact hello@datastrain.co.uk.
         </p>
       </div>
     </div>

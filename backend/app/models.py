@@ -577,3 +577,19 @@ class SearchQuery(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now()
     )
+
+
+# ─── Early Access Waitlist ───────────────────────────────────────────────────
+
+
+class EarlyAccessSignup(Base):
+    """Email captured by the public landing page's "Get early access" form."""
+
+    __tablename__ = "early_access_signups"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False, index=True)
+    source: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now()
+    )
