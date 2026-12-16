@@ -1,7 +1,7 @@
 """Owner notifications for new early-access sign-ups.
 
 Configured by environment variables; each channel is skipped when unset:
-  SIGNUP_WEBHOOK_URL   Discord or Slack incoming-webhook URL
+  SIGNUP_WEBHOOK_URL   Google Chat, Discord or Slack incoming-webhook URL
   RESEND_API_KEY       Resend API key, for email
   SIGNUP_NOTIFY_EMAIL  address to email (needs RESEND_API_KEY)
   SIGNUP_NOTIFY_FROM   sender, e.g. "DataStrain <hello@datastrain.co.uk>"
@@ -22,6 +22,7 @@ async def notify_new_signup(email: str, source: str | None) -> None:
     async with httpx.AsyncClient(timeout=10) as client:
         if settings.SIGNUP_WEBHOOK_URL:
             url = settings.SIGNUP_WEBHOOK_URL
+            # Discord wants "content"; Google Chat and Slack both take "text".
             body = {"content": text} if "discord" in url else {"text": text}
             try:
                 r = await client.post(url, json=body)
