@@ -1,7 +1,9 @@
+import logging
 import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -9,15 +11,24 @@ from app.config import settings
 from app.database import Base, engine
 
 
+logger = logging.getLogger("datastrain")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Create any missing tables on startup (SQLite dev and preview Postgres).
     # In real prod, set AUTO_CREATE_TABLES=false and let alembic own the schema.
+    # A failure here used to crash the process, so Railway showed only
+    # "Application failed to respond". Log it and keep serving instead, so
+    # /api/v1/health/db can report what is wrong with the database.
     if settings.AUTO_CREATE_TABLES:
         from app import models  # noqa: F401
 
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
+        try:
+            async with engine.begin() as conn:
+                await conn.run_sync(Base.metadata.create_all)
+        except Exception:
+            logger.exception("Startup create_all failed; continuing without it")
     yield
 
 
@@ -51,6 +62,24 @@ app.mount("/uploads", StaticFiles(directory=uploads_dir), name="uploads")
 @app.get("/api/v1/health")
 async def health_check():
     return {"status": "ok"}
+
+
+@app.get("/api/v1/health/db")
+async def health_db():
+    """Checks the database connection. On failure returns only the error's
+    type and a trimmed message, never the connection string."""
+    from sqlalchemy import text
+
+    try:
+        async with engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
+        return {"status": "ok"}
+    except Exception as exc:  # noqa: BLE001
+        msg = str(exc).replace(settings.DATABASE_URL, "<DATABASE_URL>")
+        return JSONResponse(
+            status_code=503,
+            content={"status": "error", "error": type(exc).__name__, "detail": msg[:300]},
+        )
 
 
 # ─── Routers ──────────────────────────────────────────────────────────────────
