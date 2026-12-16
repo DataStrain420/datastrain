@@ -17,6 +17,11 @@ class Settings(BaseSettings):
     # Safe for SQLite dev and preview Postgres (only creates missing tables).
     # Set false in real prod once alembic migrations are the source of truth.
     AUTO_CREATE_TABLES: bool = True
+    # New early-access sign-up notifications (see app/services/notify.py).
+    SIGNUP_WEBHOOK_URL: str = ""
+    RESEND_API_KEY: str = ""
+    SIGNUP_NOTIFY_EMAIL: str = ""
+    SIGNUP_NOTIFY_FROM: str = "DataStrain <onboarding@resend.dev>"
 
     @property
     def is_sqlite(self) -> bool:

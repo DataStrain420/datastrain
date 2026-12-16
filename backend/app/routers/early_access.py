@@ -2,7 +2,7 @@ import re
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth import get_current_admin
 from app.database import get_db
 from app.models import EarlyAccessSignup
+from app.services.notify import notify_new_signup
 
 # Deliberately loose: one "@", a dot in the domain, no spaces. Avoids adding
 # the email-validator dependency just for a waitlist form.
@@ -38,7 +39,9 @@ class EarlyAccessResponse(BaseModel):
 
 @router.post("", response_model=EarlyAccessResponse)
 async def join_early_access(
-    body: EarlyAccessRequest, db: AsyncSession = Depends(get_db)
+    body: EarlyAccessRequest,
+    background: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
 ):
     """Public landing-page waitlist. Idempotent: signing up twice with the
     same address succeeds without creating a duplicate row, and the response
@@ -51,6 +54,7 @@ async def join_early_access(
         db.add(EarlyAccessSignup(email=email, source=body.source))
         try:
             await db.commit()
+            background.add_task(notify_new_signup, email, body.source)
         except IntegrityError:
             # Same address submitted twice at once; the other request won.
             await db.rollback()
