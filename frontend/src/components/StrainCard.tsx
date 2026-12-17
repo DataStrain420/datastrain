@@ -354,17 +354,6 @@ export default function StrainCard({
               {card.strain_name}
             </h3>
           )}
-          {card.strain_aliases && (
-            <p
-              className={clsx(
-                "mt-0.5 truncate text-[11px]",
-                isHolo && "font-semibold",
-              )}
-              style={{ color: isHolo ? "rgba(0,0,0,0.65)" : C.textMuted }}
-            >
-              Aka: {card.strain_aliases}
-            </p>
-          )}
           <p className={clsx("mt-0.5 truncate text-xs", isHolo ? "font-bold" : "font-medium")}>
             <span style={{ color: isHolo ? "rgba(0,0,0,0.7)" : C.textMuted }}>By</span>{" "}
             {card.grower_id ? (
@@ -378,6 +367,11 @@ export default function StrainCard({
               </Link>
             ) : (
               <span style={{ color: C.primary }}>{card.grower_name}</span>
+            )}
+            {card.strain_aliases && (
+              <span className="font-normal" style={{ color: C.textMuted }} title={`Also known as ${card.strain_aliases}`}>
+                {" "}· aka {card.strain_aliases}
+              </span>
             )}
           </p>
           {/* Batch number + trend pill — batch-first UX. Small, mono,
@@ -479,7 +473,7 @@ export default function StrainCard({
         href={card.strain_id ? strainHref(card.strain_id, card.strain_slug) : `/batch/${card.id}`}
         onClick={(e) => e.stopPropagation()}
         aria-label={`Open ${card.strain_name}`}
-        className="relative mx-4 flex h-52 items-center justify-center overflow-hidden rounded-xl transition hover:brightness-110"
+        className="relative mx-4 flex h-40 shrink-0 items-center justify-center overflow-hidden rounded-xl transition hover:brightness-110"
         style={{ backgroundColor: C.bgDeep }}
       >
         {card.strain_image_url && !imgError ? (
@@ -500,87 +494,86 @@ export default function StrainCard({
             className="rounded-xl"
           />
         )}
+        {card.irradiated !== undefined && card.irradiated !== null && (
+          <span
+            className="absolute right-2 top-2 rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider backdrop-blur"
+            style={{
+              backgroundColor: "rgba(0,0,0,0.6)",
+              color: card.irradiated ? "#f59e0b" : C.primary,
+            }}
+            title={card.irradiated ? "Gamma-irradiated for microbial sterilisation" : "Not gamma-irradiated"}
+          >
+            {card.irradiated ? "Irradiated" : "Non-irradiated"}
+          </span>
+        )}
+        {card.top_condition && (
+          <span
+            className="absolute inset-x-0 bottom-0 rounded-b-xl px-3 pb-2 pt-6 text-[11px] font-semibold"
+            style={{ background: "linear-gradient(to top, rgba(0,0,0,0.85), transparent)", color: "rgba(255,255,255,0.8)" }}
+          >
+            Best for <span style={{ color: C.primary }}>{card.top_condition}</span>
+          </span>
+        )}
       </Link>
 
-      {/* ── Attribute row: type + irradiation | THC + CBD ──────────── */}
-      {/* Two-group layout: type/irradiation chips on the left, THC/CBD
-          chips on the right, justified so THC/CBD get room to breathe
-          instead of getting squeezed inside a 4-part segmented pill. */}
-      <div className="px-5 pb-2 pt-2">
-        <div
-          className="flex items-center justify-between gap-2 text-[11px] font-semibold"
-          style={{ color: C.textMuted }}
-        >
-          {/* Left group */}
-          <div className="flex items-center gap-1.5">
-            <span
-              className="inline-flex h-6 items-center gap-1 rounded-full border px-2"
-              style={{ backgroundColor: C.bgDeep, borderColor: `${C.textMuted}33` }}
-            >
-              <StrainTypeIcon type={card.strain_type} size={12} />
-              <span>{typeLbl}</span>
-            </span>
-            {card.irradiated !== undefined && card.irradiated !== null && (
-              <span
-                className="inline-flex h-6 w-6 items-center justify-center rounded-full border text-sm leading-none"
-                style={{
-                  backgroundColor: C.bgDeep,
-                  borderColor: `${C.textMuted}33`,
-                  color: card.irradiated ? "#f59e0b" : C.primary,
-                }}
-                title={card.irradiated ? "Gamma-irradiated for microbial sterilisation" : "Not gamma-irradiated"}
-                aria-label={card.irradiated ? "Irradiated" : "Non-irradiated"}
-              >
-                {card.irradiated ? "☢" : "\u{1F33F}"}
+      {/* ── Stat strip: Top Trumps-style type | THC | CBD ─────────── */}
+      <div
+        className="mx-4 mt-2 grid shrink-0 grid-cols-3 overflow-hidden rounded-xl"
+        style={{ backgroundColor: C.bgDeep, border: `1px solid ${C.textMuted}22` }}
+      >
+        {[
+          {
+            label: "Type",
+            value: (
+              <span className="inline-flex items-center gap-1" style={{ color: typeColor(card.strain_type) }}>
+                <StrainTypeIcon type={card.strain_type} size={13} />
+                {typeLbl}
               </span>
-            )}
-          </div>
-          {/* Right group */}
-          <div className="flex items-center gap-1.5">
-            <span
-              className="inline-flex h-6 items-center gap-1 rounded-full border px-2"
-              style={{ backgroundColor: C.bgDeep, borderColor: `${C.textMuted}33` }}
-            >
-              <span style={{ color: C.textMuted }}>THC</span>
-              <span style={{ color: C.secondary }}>{card.thc_percentage}%</span>
-            </span>
-            <span
-              className="inline-flex h-6 items-center gap-1 rounded-full border px-2"
-              style={{ backgroundColor: C.bgDeep, borderColor: `${C.textMuted}33` }}
-            >
-              <span style={{ color: C.textMuted }}>CBD</span>
-              <span style={{ color: C.secondary }}>{card.cbd_percentage}%</span>
-            </span>
-          </div>
-        </div>
-
-        {/* Best-for line — sits centred under the two chip groups.
-            The condition itself links to /strains?condition=X so
-            patients can jump straight to strains for that use case.
-            Hidden when there's no top condition (cold-start). */}
-        {card.top_condition && (
+            ),
+          },
+          { label: "THC", value: <span style={{ color: C.secondary }}>{card.thc_percentage}%</span> },
+          { label: "CBD", value: <span style={{ color: C.secondary }}>{card.cbd_percentage}%</span> },
+        ].map((st, i) => (
           <div
-            className="mt-2 flex items-center justify-center gap-1.5 text-[11px] font-semibold"
-            style={{ color: C.textMuted }}
+            key={st.label}
+            className="flex flex-col items-center justify-center gap-1 px-1 py-2"
+            style={i > 0 ? { borderLeft: `1px solid ${C.textMuted}22` } : undefined}
           >
-            <span>Best for</span>
-            <Link
-              href={`/strains?condition=${encodeURIComponent(card.top_condition)}`}
-              onClick={(e) => e.stopPropagation()}
-              className="transition hover:underline"
-              style={{ color: C.primary }}
-            >
-              {card.top_condition}
-            </Link>
+            <span className="text-[9px] font-bold uppercase tracking-widest" style={{ color: C.textMuted }}>
+              {st.label}
+            </span>
+            <span className="truncate text-base font-extrabold leading-none">{st.value}</span>
           </div>
-        )}
+        ))}
       </div>
 
       {/* ── Bottom info section ───────────────────────────────────── */}
-      <div className="mt-auto px-5 pb-2">
+      <div className="mt-auto px-5 pb-3 pt-1">
         {/* Rating bars — averaged review scores.
             Holo (gold/silver) cards switch the bars to dark text/track/fill
             so they stay readable against the bright metallic background. */}
+        {(() => {
+          const vals = [
+            card.avg_appearance_rating,
+            card.avg_aroma_rating,
+            card.avg_moisture_rating,
+            card.avg_flavour_rating,
+            card.avg_effect_rating,
+          ].filter((v): v is number => typeof v === "number");
+          if (vals.length === 0) return null;
+          const overall = vals.reduce((x, y) => x + y, 0) / vals.length;
+          return (
+            <div className="mb-1 flex items-baseline justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: C.textMuted }}>
+                Patient scores
+              </span>
+              <span className="text-lg font-extrabold leading-none" style={{ color: scoreColor(overall) }}>
+                {overall.toFixed(1)}
+                <span className="text-xs font-semibold" style={{ color: C.textMuted }}> / 5</span>
+              </span>
+            </div>
+          );
+        })()}
         <div className="mb-2 space-y-0.5">
           <RatingBar label="Appearance" value={card.avg_appearance_rating} dark={isHolo} />
           <RatingBar label="Aroma" value={card.avg_aroma_rating} dark={isHolo} />
@@ -595,7 +588,7 @@ export default function StrainCard({
             so the gap can be tight. relative + z-10 so clicks land here
             and don't get stolen by the absolute-positioned flip wedge. */}
         <div
-          className="relative z-10 mt-4 flex items-center justify-between gap-3"
+          className="relative z-10 mt-2 flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-4">
             <LibraryButton
@@ -817,7 +810,7 @@ export default function StrainCard({
             because clicking it takes you back to the front. Hidden when
             both sides show at once, so the buttons only appear once. */}
         {!bothSides && (
-          <div className="relative z-10 mt-4 flex items-center justify-between gap-3">
+          <div className="relative z-10 mt-2 flex items-center justify-between gap-3">
             <div className="flex items-center gap-4">
               <LibraryButton
                 active={wishlisted}
@@ -1014,6 +1007,14 @@ function LibraryButton({
   );
 }
 
+/** Amber when low, green when high, so cards compare at a glance. */
+function scoreColor(v: number): string {
+  if (v >= 4) return C.primary;
+  if (v >= 3) return "#a3e635";
+  if (v >= 2) return "#f59e0b";
+  return "#f87171";
+}
+
 function RatingBar({
   label,
   value,
@@ -1030,7 +1031,9 @@ function RatingBar({
   const trackBg = dark ? "rgba(0,0,0,0.18)" : `${C.textMuted}22`;
   const fillBg = dark
     ? "linear-gradient(90deg, rgba(0,0,0,0.85), rgba(0,0,0,0.6))"
-    : `linear-gradient(90deg, ${C.primary}, ${C.secondary})`;
+    : value !== null
+      ? scoreColor(value)
+      : C.textMuted;
 
   return (
     <div className="flex items-center gap-2">
@@ -1045,7 +1048,7 @@ function RatingBar({
         />
       </div>
       <span className="w-8 text-right text-xs font-bold" style={{ color: valueColor }}>
-        {value ?? "\u2014"}
+        {value !== null ? value.toFixed(1) : "\u2014"}
       </span>
     </div>
   );
