@@ -16,8 +16,9 @@ from app.auth import (
 from app.config import settings
 from app.database import get_db
 import json
+import re
 
-from app.models import Batch, PasswordResetToken, Review, ReviewStatus, User, UserFollow
+from app.models import ActivityLog, Batch, PasswordResetToken, Review, ReviewStatus, User, UserFollow
 from app.schemas.users import (
     EmblemResponse,
     ForgotPasswordRequest,
@@ -29,6 +30,7 @@ from app.schemas.users import (
     UserPublicResponse,
     UserResponse,
     UserUpdate,
+    UsernameChange,
 )
 from app.services.email import send_password_reset_email
 from app.services.emblems import get_all_emblems_with_status
@@ -58,7 +60,7 @@ async def register(data: UserCreate, db: AsyncSession = Depends(get_db)):
 
     token = create_access_token({"sub": str(user.id)})
     resp = UserResponse.model_validate(user)
-    resp.is_admin = (user.email or "").lower() in settings.admin_email_list
+    resp.is_admin = _is_admin(user)
     return TokenResponse(
         access_token=token,
         user=resp,
@@ -76,7 +78,7 @@ async def login(data: UserLogin, db: AsyncSession = Depends(get_db)):
 
     token = create_access_token({"sub": str(user.id)})
     resp = UserResponse.model_validate(user)
-    resp.is_admin = (user.email or "").lower() in settings.admin_email_list
+    resp.is_admin = _is_admin(user)
     return TokenResponse(
         access_token=token,
         user=resp,
@@ -179,6 +181,52 @@ async def reset_password(data: ResetPasswordRequest, db: AsyncSession = Depends(
     return {"detail": "Your password has been changed. You can now sign in."}
 
 
+def _is_admin(user: User) -> bool:
+    return (user.email or "").lower() in settings.admin_email_list
+
+
+# ─── Display name changes ────────────────────────────────────────────────────
+
+USERNAME_CHANGE_DAYS = 30
+USERNAME_CHANGE_ACTION = "username_changed"
+_USERNAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.\-]*$")
+
+
+async def _last_username_change(user: User, db: AsyncSession) -> datetime | None:
+    return await db.scalar(
+        select(func.max(ActivityLog.created_at)).where(
+            ActivityLog.actor_id == user.id,
+            ActivityLog.action == USERNAME_CHANGE_ACTION,
+        )
+    )
+
+
+async def _username_change_available_at(user: User, db: AsyncSession) -> datetime | None:
+    """When this user may next change their name, or None if they can now.
+    Admins are never limited."""
+    if _is_admin(user):
+        return None
+    last = await _last_username_change(user, db)
+    if last is None:
+        return None
+    available = last + timedelta(days=USERNAME_CHANGE_DAYS)
+    return available if available > _utcnow() else None
+
+
+async def _me_response(user: User, db: AsyncSession) -> UserResponse:
+    emblem_dicts = await get_all_emblems_with_status(user, db)
+    resp = UserResponse.model_validate(user)
+    resp.emblems = [EmblemResponse(**e) for e in emblem_dicts]
+    progression = get_progression(user)
+    resp.current_status_threshold = progression["current_status_threshold"]
+    resp.next_status = progression["next_status"]
+    resp.next_status_label = progression["next_status_label"]
+    resp.next_status_threshold = progression["next_status_threshold"]
+    resp.is_admin = _is_admin(user)
+    resp.username_change_available_at = await _username_change_available_at(user, db)
+    return resp
+
+
 @router.get("/me", response_model=UserResponse)
 async def get_me(
     current_user: User = Depends(get_current_user),
@@ -191,16 +239,7 @@ async def get_me(
         await db.flush()
         await db.refresh(current_user)
 
-    emblem_dicts = await get_all_emblems_with_status(current_user, db)
-    resp = UserResponse.model_validate(current_user)
-    resp.emblems = [EmblemResponse(**e) for e in emblem_dicts]
-    progression = get_progression(current_user)
-    resp.current_status_threshold = progression["current_status_threshold"]
-    resp.next_status = progression["next_status"]
-    resp.next_status_label = progression["next_status_label"]
-    resp.next_status_threshold = progression["next_status_threshold"]
-    resp.is_admin = (current_user.email or "").lower() in settings.admin_email_list
-    return resp
+    return await _me_response(current_user, db)
 
 
 @router.patch("/me", response_model=UserResponse)
@@ -224,16 +263,62 @@ async def update_me(
             setattr(current_user, field, val)
     await db.flush()
     await db.refresh(current_user)
-    emblem_dicts = await get_all_emblems_with_status(current_user, db)
-    resp = UserResponse.model_validate(current_user)
-    resp.emblems = [EmblemResponse(**e) for e in emblem_dicts]
-    progression = get_progression(current_user)
-    resp.current_status_threshold = progression["current_status_threshold"]
-    resp.next_status = progression["next_status"]
-    resp.next_status_label = progression["next_status_label"]
-    resp.next_status_threshold = progression["next_status_threshold"]
-    resp.is_admin = (current_user.email or "").lower() in settings.admin_email_list
-    return resp
+    return await _me_response(current_user, db)
+
+
+@router.put("/me/username", response_model=UserResponse)
+async def change_username(
+    data: UsernameChange,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Change the account's display name. Limited to once every 30 days
+    (admins are exempt). Each change is kept in activity_logs, which is also
+    where the limit is read from, so no new column is needed."""
+    new_name = " ".join(data.username.split())
+    if not 3 <= len(new_name) <= 30:
+        raise HTTPException(status_code=400, detail="Your name must be 3 to 30 characters long.")
+    if not _USERNAME_RE.match(new_name):
+        raise HTTPException(
+            status_code=400,
+            detail="Use letters, numbers, spaces, dots, dashes or underscores.",
+        )
+    if new_name == current_user.username:
+        raise HTTPException(status_code=400, detail="That's already your name.")
+
+    available_at = await _username_change_available_at(current_user, db)
+    if available_at is not None:
+        raise HTTPException(
+            status_code=429,
+            detail=(
+                f"You can change your name once every {USERNAME_CHANGE_DAYS} days. "
+                f"You can change it again on {available_at.day} {available_at:%B %Y}."
+            ),
+        )
+
+    taken = await db.scalar(
+        select(User.id).where(
+            func.lower(User.username) == new_name.lower(), User.id != current_user.id
+        )
+    )
+    if taken:
+        raise HTTPException(status_code=409, detail="That name is already taken.")
+
+    old_name = current_user.username
+    current_user.username = new_name
+    db.add(
+        ActivityLog(
+            actor_id=current_user.id,
+            action=USERNAME_CHANGE_ACTION,
+            entity_type="user",
+            entity_id=current_user.id,
+            detail=json.dumps({"from": old_name, "to": new_name}),
+            created_at=_utcnow(),
+        )
+    )
+    await db.flush()
+    await db.refresh(current_user)
+    return await _me_response(current_user, db)
 
 
 @router.post("/me/avatar", response_model=UserResponse)
@@ -252,16 +337,7 @@ async def upload_avatar(
     current_user.avatar_url = url
     await db.flush()
     await db.refresh(current_user)
-    emblem_dicts = await get_all_emblems_with_status(current_user, db)
-    resp = UserResponse.model_validate(current_user)
-    resp.emblems = [EmblemResponse(**e) for e in emblem_dicts]
-    progression = get_progression(current_user)
-    resp.current_status_threshold = progression["current_status_threshold"]
-    resp.next_status = progression["next_status"]
-    resp.next_status_label = progression["next_status_label"]
-    resp.next_status_threshold = progression["next_status_threshold"]
-    resp.is_admin = (current_user.email or "").lower() in settings.admin_email_list
-    return resp
+    return await _me_response(current_user, db)
 
 
 @router.get("/{username}", response_model=UserPublicResponse)
