@@ -757,10 +757,11 @@ export default function StrainDetailPage() {
 
         {/* ── Most Recent Batches — full-width horizontal row so the
               batches read as a sequence rather than a stack. */}
-        {/* Batches and pharmacies share a row on desktop so a strain with
-            only a couple of batches doesn't leave a wide empty gap. */}
+        {/* Batches and pharmacies share a row on desktop when there are 4
+            or fewer batches, so a short batch row doesn't leave a wide empty
+            gap. With more batches, Where to Get It drops to its own row. */}
         <div
-          className={`mb-8 grid gap-6 ${batchCards.length > 0 && pharmacies.length > 0 ? "lg:grid-cols-[minmax(0,auto)_minmax(24rem,1fr)]" : ""}`}
+          className={`mb-8 grid gap-6 ${batchCards.length > 0 && batchCards.length <= 4 && pharmacies.length > 0 ? "lg:grid-cols-[minmax(0,auto)_minmax(24rem,1fr)]" : ""}`}
         >
         {batchCards.length > 0 && (
           <section className="min-w-0">
