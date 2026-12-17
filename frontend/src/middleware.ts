@@ -1,31 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ACCESS_COOKIE, hasPreviewAccess } from "@/lib/preview-access";
+import { ACCESS_COOKIE, hasPreviewAccess, previewSecret } from "@/lib/preview-access";
 
 /**
- * Preview password gate.
- * Set PREVIEW_PASSWORD in .env.local to enable.
- * When set, all pages require a password cookie to access.
- * Remove the env var (or set to empty) to disable the gate.
+ * Early-access gate.
+ * Set PREVIEW_SECRET (a long random value; PREVIEW_PASSWORD still works as a
+ * fallback) to turn it on. When set, all pages need a per-person access
+ * cookie. Remove both env vars to turn the gate off.
  *
  * While the gate is on, "/" is public: visitors without the cookie see the
  * landing page (/welcome) with its early-access sign-up and a link to the
  * password screen. Every other page still needs the password.
  *
- * Access is either the shared PREVIEW_PASSWORD or a personal password the
- * owner gave an approved early-access member (see lib/preview-access.ts).
+ * Access is only ever an approved early-access member's own email + personal
+ * password (see lib/preview-access.ts); there is no shared password.
  */
 
-const PREVIEW_PASSWORD = process.env.PREVIEW_PASSWORD || "";
-
 export async function middleware(request: NextRequest) {
-  // If no preview password is set, allow all traffic
-  if (!PREVIEW_PASSWORD) {
+  // If the gate isn't configured, allow all traffic
+  const secret = previewSecret();
+  if (!secret) {
     return NextResponse.next();
   }
 
   const { pathname } = request.nextUrl;
   const hasAccess = await hasPreviewAccess(
-    PREVIEW_PASSWORD,
+    secret,
     request.cookies.get(ACCESS_COOKIE)?.value,
   );
 

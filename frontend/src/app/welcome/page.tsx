@@ -4,7 +4,7 @@ import Link from "next/link";
 import EarlyAccessForm from "./EarlyAccessForm";
 
 /**
- * Public landing page. While the site is in early access (PREVIEW_PASSWORD
+ * Public landing page. While the site is in early access (PREVIEW_SECRET
  * set), middleware rewrites "/" here for anyone without the access cookie,
  * so datastrain.co.uk shows this page and the rest of the app stays behind
  * the password screen. Early-access members use the "Enter DataStrain" link.
