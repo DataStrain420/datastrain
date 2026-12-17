@@ -61,15 +61,20 @@ async def register(
             )
         data.email = invite.email
 
-    # Check uniqueness
-    existing = await db.execute(
-        select(User).where(
-            (func.lower(User.email) == data.email.strip().lower())
-            | (User.username == data.username)
+    data.email = data.email.strip().lower()
+
+    # Check uniqueness, and say which one clashes: someone opening their
+    # create-account link a second time needs "sign in", not "pick a name".
+    email_taken = await db.scalar(select(User.id).where(func.lower(User.email) == data.email))
+    if email_taken is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="There's already an account for this email. Sign in instead, "
+            "or use \"Forgot password?\" if you can't remember your password.",
         )
-    )
-    if existing.scalar_one_or_none():
-        raise HTTPException(status_code=409, detail="Email or username already taken")
+    name_taken = await db.scalar(select(User.id).where(User.username == data.username))
+    if name_taken is not None:
+        raise HTTPException(status_code=409, detail="That username is taken. Please choose another.")
 
     user = User(
         username=data.username,
@@ -103,8 +108,11 @@ async def register(
 
 @router.post("/login", response_model=TokenResponse)
 async def login(data: UserLogin, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(User).where(User.email == data.email))
-    user = result.scalar_one_or_none()
+    # Phones often capitalise the first letter or add a trailing space, so
+    # match the email without regard to case or surrounding spaces.
+    email = data.email.strip().lower()
+    result = await db.execute(select(User).where(func.lower(User.email) == email))
+    user = result.scalars().first()
     if not user or not verify_password(data.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     if not user.is_active:
