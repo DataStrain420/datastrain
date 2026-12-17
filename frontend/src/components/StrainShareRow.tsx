@@ -10,9 +10,8 @@ interface StrainShareRowProps {
 }
 
 /**
- * Compact share/copy pill row. Uses the native share sheet on mobile
- * (navigator.share) and falls back to individual prefilled links on
- * desktop. MedBud does a big six-button row here — we keep it tighter.
+ * Compact share/copy row: prefilled links for X, Reddit, WhatsApp and
+ * email, plus copy link. MedBud does a big six-button row here — we keep it tighter.
  */
 export default function StrainShareRow({ name, url }: StrainShareRowProps) {
   const [copied, setCopied] = useState(false);
@@ -38,14 +37,6 @@ export default function StrainShareRow({ name, url }: StrainShareRowProps) {
     }
   }
 
-  async function handleNativeShare() {
-    if (typeof navigator === "undefined" || !("share" in navigator)) return;
-    try {
-      await navigator.share({ title: shareText(), url: shareUrl() });
-    } catch {
-      // User cancelled or share failed — no-op.
-    }
-  }
 
   const links: { key: string; label: string; color: string; href: () => string; icon: ReactNode }[] = [
     {
@@ -105,28 +96,13 @@ export default function StrainShareRow({ name, url }: StrainShareRowProps) {
       <button
         type="button"
         onClick={handleCopy}
-        className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 transition hover:brightness-125"
+        className="inline-flex h-8 w-8 items-center justify-center rounded-full transition hover:-translate-y-px hover:brightness-125"
         style={{ ...pillStyle, color: copied ? brand.primary : brand.textMuted }}
-        title="Copy link"
-        aria-label="Copy link"
+        title={copied ? "Link copied" : "Copy link"}
+        aria-label={copied ? "Link copied" : "Copy link"}
       >
         {copied ? <CheckIcon /> : <LinkIcon />}
-        <span>{copied ? "Copied!" : "Copy link"}</span>
       </button>
-      {/* Native share sheet — only rendered when the browser supports it.
-          On mobile Safari/Chrome this opens iOS/Android share tray. */}
-      {typeof navigator !== "undefined" && typeof (navigator as Navigator & { share?: unknown }).share === "function" && (
-        <button
-          type="button"
-          onClick={handleNativeShare}
-          className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 transition hover:brightness-110"
-          style={{ backgroundColor: `${brand.primary}18`, color: brand.primary, border: `1px solid ${brand.primary}55` }}
-          title="Share via device"
-        >
-          <ShareIcon />
-          <span>More…</span>
-        </button>
-      )}
     </div>
   );
 }
@@ -181,7 +157,7 @@ function MailIcon() {
 
 function LinkIcon() {
   return (
-    <svg {...strokeProps} className="h-3.5 w-3.5">
+    <svg {...strokeProps} className="h-4 w-4">
       <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
       <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
     </svg>
@@ -190,18 +166,8 @@ function LinkIcon() {
 
 function CheckIcon() {
   return (
-    <svg {...strokeProps} className="h-3.5 w-3.5">
+    <svg {...strokeProps} className="h-4 w-4">
       <path d="M20 6 9 17l-5-5" />
-    </svg>
-  );
-}
-
-function ShareIcon() {
-  return (
-    <svg {...strokeProps} className="h-3.5 w-3.5">
-      <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
-      <path d="m16 6-4-4-4 4" />
-      <path d="M12 2v13" />
     </svg>
   );
 }
