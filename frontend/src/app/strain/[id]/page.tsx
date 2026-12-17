@@ -10,6 +10,7 @@ import BatchMiniCard from "@/components/BatchMiniCard";
 import StrainShareRow from "@/components/StrainShareRow";
 import Footer from "@/components/Footer";
 import { brand } from "@/lib/brand";
+import { CONDITIONS, EFFECTS } from "@/lib/constants";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
@@ -135,26 +136,59 @@ interface ReviewData {
 
 import StrainTypeIcon from "@/components/StrainTypeIcon";
 
-/* ── Stat row helper ───────────────────────────────────────────────────────── */
+/* ── "What patients report" column ─────────────────────────────────────────
+   One column per kind of report (conditions, effects, flavours). Each entry
+   is a row: icon + name, the share of reviews, and a thin bar out of 100%
+   so the reader can compare at a glance. */
 
-function StatRow({ label, color, entries }: { label: string; color: string; entries: StatEntry[] }) {
+const REPORT_ICONS: Record<string, string> = Object.fromEntries(
+  [...EFFECTS, ...CONDITIONS].map((e) => [e.label.toLowerCase(), e.icon]),
+);
+
+function ReportColumn({
+  title,
+  color,
+  entries,
+}: {
+  title: string;
+  color: string;
+  entries: StatEntry[];
+}) {
   if (entries.length === 0) return null;
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <span
-        className="shrink-0 rounded-md px-3 py-1 text-xs font-semibold text-white"
-        style={{ backgroundColor: color }}
+    <div className="min-w-0">
+      <h3
+        className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest"
+        style={{ color }}
       >
-        {label}
-      </span>
-      <div className="flex flex-wrap gap-x-3 gap-y-1">
+        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} aria-hidden />
+        {title}
+      </h3>
+      <ul className="space-y-4">
         {entries.map((e) => (
-          <span key={e.name} className="text-sm text-white">
-            <span style={{ color: C.primary }} className="font-semibold">{e.percentage}%</span>{" "}
-            {e.name}
-          </span>
+          <li key={e.name}>
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="flex min-w-0 items-center gap-2 text-white">
+                {REPORT_ICONS[e.name.toLowerCase()] && (
+                  <span aria-hidden className="w-5 shrink-0 text-center">
+                    {REPORT_ICONS[e.name.toLowerCase()]}
+                  </span>
+                )}
+                <span className="truncate">{e.name}</span>
+              </span>
+              <span className="shrink-0 font-semibold tabular-nums" style={{ color }}>
+                {e.percentage}%
+              </span>
+            </div>
+            <div className="mt-1.5 h-1.5 rounded-full" style={{ backgroundColor: `${C.textMuted}22` }}>
+              <div
+                className="h-1.5 rounded-full"
+                style={{ width: `${Math.min(e.percentage, 100)}%`, backgroundColor: color }}
+              />
+            </div>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }
@@ -219,11 +253,10 @@ function RankStatsPanel({
 
   return (
     <div
-      className="w-full shrink-0 rounded-2xl p-5 sm:w-64"
+      className="order-first w-full shrink-0 rounded-2xl p-5 sm:w-64"
       style={{
         backgroundColor: C.bgDeep,
         border: `1px solid ${C.primary}44`,
-        boxShadow: `0 0 0 1px ${C.primary}14, 0 8px 24px -12px ${C.primary}55`,
       }}
     >
       {/* Rank hex + rank line — hidden when the strain card sits beside
@@ -550,7 +583,7 @@ export default function StrainDetailPage() {
 
           <div className="flex min-w-0 flex-1 flex-col gap-4">
           <header
-            className="flex flex-wrap items-start justify-between gap-4 rounded-2xl px-6 py-5"
+            className="flex flex-wrap items-start justify-between gap-6 rounded-2xl px-6 py-5 sm:gap-10"
             style={{ backgroundColor: C.bgCard, border: `1px solid ${C.textMuted}15` }}
           >
             <div className="min-w-0 flex-1 basis-full sm:basis-0">
@@ -698,22 +731,26 @@ export default function StrainDetailPage() {
                 this; terpenes are on the card back and genetics is a chip
                 in the header. */}
             {stats && stats.review_count > 0 && (
-              <div className="grid flex-1 gap-4">
-                {stats && stats.review_count > 0 && (
-                  <div
-                    className="space-y-3 rounded-2xl p-5"
-                    style={{ backgroundColor: C.bgCard, border: `1px solid ${C.textMuted}15` }}
+              <section
+                className="flex-1 rounded-2xl p-5"
+                style={{ backgroundColor: C.bgCard, border: `1px solid ${C.textMuted}15` }}
+              >
+                <div className="mb-4 flex items-baseline justify-between gap-3">
+                  <h2 className="text-base font-bold text-white">What patients report</h2>
+                  <a
+                    href="#reviews"
+                    className="shrink-0 text-xs font-semibold transition hover:underline"
+                    style={{ color: C.primary }}
                   >
-                    <p className="text-sm" style={{ color: C.textMuted }}>
-                      What people are saying...
-                    </p>
-                    <StatRow label="Helps With" color={C.success} entries={stats.top_conditions} />
-                    <StatRow label="Effects" color={C.secondary} entries={stats.top_effects} />
-                    <StatRow label="Flavours" color={C.tertiary} entries={stats.top_flavours} />
-                  </div>
-                )}
-
-              </div>
+                    Read reviews
+                  </a>
+                </div>
+                <div className="grid gap-6 sm:grid-cols-3">
+                  <ReportColumn title="Helps with" color={C.primary} entries={stats.top_conditions} />
+                  <ReportColumn title="Effects" color={C.secondary} entries={stats.top_effects} />
+                  <ReportColumn title="Flavours" color={C.tertiary} entries={stats.top_flavours} />
+                </div>
+              </section>
             )}
           </div>
         </div>
