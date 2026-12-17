@@ -8,7 +8,7 @@ interface Signup {
   email: string;
   source: string | null;
   created_at: string | null;
-  access: "approved" | "revoked" | null;
+  access: "approved" | "revoked" | "denied" | null;
   approved_at: string | null;
   last_used_at: string | null;
 }
@@ -50,7 +50,7 @@ export default function AdminEarlyAccessPage() {
   const [rows, setRows] = useState<Signup[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"waiting" | "all">("waiting");
+  const [filter, setFilter] = useState<"pending" | "all">("pending");
   const [approved, setApproved] = useState<Approved | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -108,6 +108,21 @@ export default function AdminEarlyAccessPage() {
     }
   }
 
+  async function deny(email: string) {
+    if (!window.confirm(`Deny ${email}? They won't be sent anything and won't get a password. You can approve them later.`)) return;
+    setBusy(email);
+    setActionError(null);
+    try {
+      await adminFetch("/early-access/deny", { method: "POST", body: JSON.stringify({ email }) });
+      if (approved?.email === email) setApproved(null);
+      await load();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "Deny failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function invite(e: FormEvent) {
     e.preventDefault();
     if (await approve(newEmail.trim(), newPassword.trim() || undefined)) {
@@ -125,16 +140,17 @@ export default function AdminEarlyAccessPage() {
     }
   }
 
-  const waiting = rows.filter((r) => r.access !== "approved");
-  const shown = filter === "waiting" ? waiting : rows;
+  const pending = rows.filter((r) => r.access === null);
+  const shown = filter === "pending" ? pending : rows;
 
   return (
     <div className="space-y-6">
       <header>
         <h2 className="text-xl font-bold text-white">Early access</h2>
         <p className="mt-1 text-sm" style={{ color: brand.textMuted }}>
-          Approve someone to give them their own access password. They use it with their email on
-          the access screen, then create an account.
+          Pending requests wait here for you to approve or deny. Approving gives the person their
+          own access password: they use it with their email on the access screen, then create an
+          account. Denying sends them nothing.
         </p>
       </header>
 
@@ -237,7 +253,7 @@ export default function AdminEarlyAccessPage() {
       </form>
 
       <div className="flex gap-2">
-        {(["waiting", "all"] as const).map((f) => (
+        {(["pending", "all"] as const).map((f) => (
           <button
             key={f}
             onClick={() => setFilter(f)}
@@ -248,7 +264,7 @@ export default function AdminEarlyAccessPage() {
               color: filter === f ? brand.primary : brand.textMuted,
             }}
           >
-            {f === "waiting" ? `Waiting (${waiting.length})` : `Everyone (${rows.length})`}
+            {f === "pending" ? `Pending (${pending.length})` : `Everyone (${rows.length})`}
           </button>
         ))}
       </div>
@@ -259,7 +275,7 @@ export default function AdminEarlyAccessPage() {
         <p className="text-sm text-red-400">{loadError}</p>
       ) : shown.length === 0 ? (
         <p className="text-sm" style={{ color: brand.textMuted }}>
-          {filter === "waiting" ? "Nobody is waiting. Everyone who signed up has a password." : "No sign-ups yet."}
+          {filter === "pending" ? "No pending requests. Everyone who signed up has been approved or denied." : "No sign-ups yet."}
         </p>
       ) : (
         <ul className="space-y-2">
@@ -270,6 +286,7 @@ export default function AdminEarlyAccessPage() {
               busy={busy === r.email}
               onApprove={(pw) => approve(r.email, pw)}
               onRevoke={() => revoke(r.email)}
+              onDeny={() => deny(r.email)}
             />
           ))}
         </ul>
@@ -283,11 +300,13 @@ function SignupRow({
   busy,
   onApprove,
   onRevoke,
+  onDeny,
 }: {
   row: Signup;
   busy: boolean;
   onApprove: (password?: string) => void;
   onRevoke: () => void;
+  onDeny: () => void;
 }) {
   const [custom, setCustom] = useState(false);
   const [password, setPassword] = useState("");
@@ -296,7 +315,9 @@ function SignupRow({
       ? { text: row.last_used_at ? "Approved · logged in" : "Approved", color: brand.primary }
       : row.access === "revoked"
         ? { text: "Revoked", color: "#f87171" }
-        : { text: "Waiting", color: "#fbbf24" };
+        : row.access === "denied"
+          ? { text: "Denied", color: "#f87171" }
+          : { text: "Pending", color: "#fbbf24" };
 
   return (
     <li
@@ -352,6 +373,16 @@ function SignupRow({
             style={{ color: "#f87171", border: "1px solid #f8717155" }}
           >
             Revoke
+          </button>
+        )}
+        {(row.access === null || row.access === "revoked") && (
+          <button
+            onClick={onDeny}
+            disabled={busy}
+            className="rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+            style={{ color: "#f87171", border: "1px solid #f8717155" }}
+          >
+            Deny
           </button>
         )}
       </div>
