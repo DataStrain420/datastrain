@@ -41,6 +41,10 @@ class UserUpdate(BaseModel):
     show_effects: bool | None = None
 
 
+class UsernameChange(BaseModel):
+    username: str = Field(min_length=1, max_length=100)
+
+
 class EmblemResponse(BaseModel):
     id: str
     name: str
@@ -82,6 +86,8 @@ class UserResponse(BaseModel):
     # True when the account's email is in ADMIN_EMAILS — lets the patient
     # dashboard show a cross-link into the admin portal.
     is_admin: bool = False
+    # When the user may next change their name (None = they can now).
+    username_change_available_at: datetime | None = None
 
     model_config = {"from_attributes": True}
 
