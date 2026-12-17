@@ -4,12 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { brand } from "@/lib/brand";
 import { apiFetch } from "@/lib/api";
+import { strainHref } from "@/lib/strain-url";
 
 interface SearchResult {
   type: "strain" | "grower" | "condition" | "effect" | "terpene";
   id: number | null;
   name: string;
   detail: string | null;
+  slug?: string | null;
 }
 
 interface SearchBarProps {
@@ -161,7 +163,7 @@ export default function SearchBar({
     setShowChips(false);
     setQuery("");
     if (item.type === "strain" && item.id) {
-      router.push(`/strain/${item.id}`);
+      router.push(strainHref(item.id, item.slug));
     } else if (item.type === "grower" && item.id) {
       router.push(`/grower/${item.id}`);
     } else if (item.type === "condition") {

@@ -20,6 +20,7 @@ class StrainUpdate(BaseModel):
 class StrainResponse(BaseModel):
     id: int
     name: str
+    slug: str | None = None  # readable URL segment: /strain/{slug}
     aliases: str | None = None
     genetics: str | None = None
     strain_type: str

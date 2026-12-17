@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/api";
 import { brand } from "@/lib/brand";
 import Link from "next/link";
+import { strainHref } from "@/lib/strain-url";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import Navbar, { PublicNavActions } from "@/components/Navbar";
@@ -156,7 +157,7 @@ export default function BatchDetailPage() {
               <p className="mt-1 text-sm" style={{ color: C.textMuted }}>
                 {card.strain_id ? (
                   <Link
-                    href={`/strain/${card.strain_id}`}
+                    href={strainHref(card.strain_id, card.strain_slug)}
                     className="font-semibold transition hover:underline"
                     style={{ color: C.primary }}
                   >

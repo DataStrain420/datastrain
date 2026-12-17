@@ -10,15 +10,17 @@ import json
 from app.auth import get_current_admin, get_current_user
 from app.database import get_db
 from app.models import Batch, BatchTerpene, ConditionRating, Grower, Review, ReviewStatus, Strain, Terpene, User
+from app.services.slugs import resolve_strain_ref, strain_slug_map
 from app.schemas.strains import StrainCreate, StrainResponse, StrainStatsResponse, StrainUpdate, StatEntry
 
 router = APIRouter(prefix="/strains", tags=["strains"])
 
 
-def _strain_to_response(strain: Strain) -> StrainResponse:
+def _strain_to_response(strain: Strain, slugs: dict[int, str] | None = None) -> StrainResponse:
     return StrainResponse(
         id=strain.id,
         name=strain.name,
+        slug=(slugs or {}).get(strain.id),
         aliases=strain.aliases,
         genetics=strain.genetics,
         strain_type=strain.strain_type,
@@ -170,7 +172,8 @@ async def list_strains(
 
     query = query.offset(skip).limit(limit)
     result = await db.execute(query)
-    return [_strain_to_response(s) for s in result.scalars().unique().all()]
+    slugs = await strain_slug_map(db)
+    return [_strain_to_response(s, slugs) for s in result.scalars().unique().all()]
 
 
 @router.post("/", response_model=StrainResponse, status_code=201)
@@ -190,7 +193,7 @@ async def create_strain(
     db.add(strain)
     await db.flush()
     await db.refresh(strain, attribute_names=["grower"])
-    return _strain_to_response(strain)
+    return _strain_to_response(strain, await strain_slug_map(db))
 
 
 @router.get("/{strain_id}/stats", response_model=StrainStatsResponse)
@@ -360,7 +363,8 @@ async def get_similar_strains(
         .limit(limit)
     )
     similar = await db.execute(query)
-    return [_strain_to_response(s) for s in similar.scalars().all()]
+    slugs = await strain_slug_map(db)
+    return [_strain_to_response(s, slugs) for s in similar.scalars().all()]
 
 
 @router.get("/{strain_id}/pharmacies")
@@ -394,15 +398,19 @@ async def get_strain_pharmacies(strain_id: int, db: AsyncSession = Depends(get_d
     ]
 
 
-@router.get("/{strain_id}", response_model=StrainResponse)
-async def get_strain(strain_id: int, db: AsyncSession = Depends(get_db)):
+@router.get("/{strain_ref}", response_model=StrainResponse)
+async def get_strain(strain_ref: str, db: AsyncSession = Depends(get_db)):
+    """Look a strain up by id (/strains/18) or by slug (/strains/amnesia-haze)."""
+    strain_id = await resolve_strain_ref(db, strain_ref)
+    if strain_id is None:
+        raise HTTPException(status_code=404, detail="Strain not found")
     result = await db.execute(
         select(Strain).options(selectinload(Strain.grower)).where(Strain.id == strain_id)
     )
     strain = result.scalar_one_or_none()
     if not strain:
         raise HTTPException(status_code=404, detail="Strain not found")
-    return _strain_to_response(strain)
+    return _strain_to_response(strain, await strain_slug_map(db))
 
 
 @router.patch("/{strain_id}", response_model=StrainResponse)
@@ -419,7 +427,7 @@ async def update_strain(
         setattr(strain, field, value)
     await db.flush()
     await db.refresh(strain, attribute_names=["grower"])
-    return _strain_to_response(strain)
+    return _strain_to_response(strain, await strain_slug_map(db))
 
 
 @router.post("/{strain_id}/approve", response_model=StrainResponse)
@@ -435,4 +443,4 @@ async def approve_strain(
     strain.approved_at = datetime.now(timezone.utc)
     await db.flush()
     await db.refresh(strain, attribute_names=["grower"])
-    return _strain_to_response(strain)
+    return _strain_to_response(strain, await strain_slug_map(db))

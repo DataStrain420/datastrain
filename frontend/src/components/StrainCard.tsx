@@ -2,6 +2,7 @@
 
 import clsx from "clsx";
 import Link from "next/link";
+import { strainHref } from "@/lib/strain-url";
 import { useRouter } from "next/navigation";
 import { useState, useCallback, useEffect } from "react";
 import { brand } from "@/lib/brand";
@@ -18,6 +19,7 @@ export interface CardData {
   id: number;
   strain_id?: number | null;
   strain_name: string;
+  strain_slug?: string | null;
   strain_aliases?: string | null;
   strain_type: string;
   grower_id?: number | null;
@@ -102,11 +104,13 @@ function RankHex({
   tier,
   reviewCount,
   strainId,
+  strainSlug,
 }: {
   rank: number;
   tier: RankTier;
   reviewCount: number;
   strainId?: number | null;
+  strainSlug?: string | null;
 }) {
   const isGold = tier === "legendary";
   const isSilver = tier === "rare";
@@ -164,7 +168,7 @@ function RankHex({
       </div>
       {strainId ? (
         <Link
-          href={`/strain/${strainId}#reviews`}
+          href={strainHref(strainId, strainSlug, "reviews")}
           onClick={(e) => e.stopPropagation()}
           className="text-[10px] font-semibold leading-none transition hover:underline"
           style={{ color: labelColor }}
@@ -344,7 +348,7 @@ export default function StrainCard({ card }: { card: CardData }) {
             <div className="min-w-0 flex-1 pr-2">
               {card.strain_id ? (
                 <Link
-                  href={`/strain/${card.strain_id}`}
+                  href={strainHref(card.strain_id, card.strain_slug)}
                   onClick={(e) => e.stopPropagation()}
                   className="block truncate text-lg font-extrabold leading-tight tracking-tight transition hover:underline"
                   style={{ color: C.primary }}
@@ -440,6 +444,7 @@ export default function StrainCard({ card }: { card: CardData }) {
                 tier={tier}
                 reviewCount={card.strain_review_count ?? card.review_count}
                 strainId={card.strain_id}
+                strainSlug={card.strain_slug}
               />
             ) : (
               // Older batches share their strain's rank slot with the newest
@@ -460,7 +465,7 @@ export default function StrainCard({ card }: { card: CardData }) {
                 </span>
                 {card.review_count > 0 && card.strain_id && (
                   <Link
-                    href={`/strain/${card.strain_id}#reviews`}
+                    href={strainHref(card.strain_id, card.strain_slug, "reviews")}
                     onClick={(e) => e.stopPropagation()}
                     className="text-[10px] font-semibold leading-none transition hover:underline"
                     style={{ color: C.textMuted }}
@@ -477,7 +482,7 @@ export default function StrainCard({ card }: { card: CardData }) {
                 from firing. Falls back to /batch/{id} when the batch
                 isn't attached to a strain. */}
           <Link
-            href={card.strain_id ? `/strain/${card.strain_id}` : `/batch/${card.id}`}
+            href={card.strain_id ? strainHref(card.strain_id, card.strain_slug) : `/batch/${card.id}`}
             onClick={(e) => e.stopPropagation()}
             aria-label={`Open ${card.strain_name}`}
             className="relative mx-4 flex h-52 items-center justify-center overflow-hidden rounded-xl transition hover:brightness-110"
@@ -833,7 +838,7 @@ export default function StrainCard({ card }: { card: CardData }) {
 
           <div className="mt-auto px-5 pb-5 pt-4">
             <Link
-              href={card.strain_id ? `/strain/${card.strain_id}` : `/batch/${card.id}`}
+              href={card.strain_id ? strainHref(card.strain_id, card.strain_slug) : `/batch/${card.id}`}
               onClick={(e) => e.stopPropagation()}
               className="block rounded-xl py-2.5 text-center text-sm font-bold transition hover:opacity-90"
               style={{ backgroundColor: C.primary, color: C.bgDeep }}

@@ -66,6 +66,7 @@ class BatchCardResponse(BaseModel):
     id: int
     strain_id: int | None = None
     strain_name: str
+    strain_slug: str | None = None  # readable URL segment: /strain/{slug}
     strain_aliases: str | None = None
     strain_type: str
     grower_id: int | None = None
