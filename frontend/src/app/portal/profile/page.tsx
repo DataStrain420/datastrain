@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
-import { useAuth } from "@/lib/auth-context";
+import DisplayNameField from "@/components/DisplayNameField";
 import { brand } from "@/lib/brand";
 import ProfileHeader from "@/components/ProfileHeader";
 import EmblemGrid, { type Emblem } from "@/components/EmblemGrid";
@@ -36,11 +36,6 @@ interface MeProfile {
   username_change_available_at: string | null;
 }
 
-function formatDate(iso: string): string {
-  // Backend datetimes are naive UTC.
-  const d = new Date(iso.endsWith("Z") ? iso : iso + "Z");
-  return d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-}
 
 const privacyOptions = [
   { key: "show_bio", label: "Show bio on public profile", description: "Your bio text will be visible to other users" },
@@ -53,7 +48,6 @@ const privacyOptions = [
 ] as const;
 
 export default function PortalProfilePage() {
-  const { refreshUser } = useAuth();
   const [profile, setProfile] = useState<MeProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
@@ -62,10 +56,6 @@ export default function PortalProfilePage() {
   const [avatarUrl, setAvatarUrl] = useState("");
   const [saving, setSaving] = useState(false);
   const [savingPrivacy, setSavingPrivacy] = useState(false);
-  const [newName, setNewName] = useState("");
-  const [savingName, setSavingName] = useState(false);
-  const [nameError, setNameError] = useState("");
-  const [nameSaved, setNameSaved] = useState(false);
 
   useEffect(() => {
     apiFetch<MeProfile>("/users/me")
@@ -74,7 +64,6 @@ export default function PortalProfilePage() {
         setBio(data.bio || "");
         setSlogan(data.slogan || "");
         setAvatarUrl(data.avatar_url || "");
-        setNewName(data.username);
       })
       .catch(console.error)
       .finally(() => setLoading(false));
@@ -97,34 +86,6 @@ export default function PortalProfilePage() {
       console.error("Save failed:", err);
     } finally {
       setSaving(false);
-    }
-  }
-
-  async function handleNameChange() {
-    if (!profile) return;
-    const name = newName.trim().replace(/\s+/g, " ");
-    if (name === profile.username) return;
-    const limitNote = profile.is_admin
-      ? ""
-      : "\n\nYou can only change your name once every 30 days.";
-    if (!window.confirm(`Change your name to "${name}"?${limitNote}`)) return;
-    setSavingName(true);
-    setNameError("");
-    setNameSaved(false);
-    try {
-      const updated = await apiFetch<MeProfile>("/users/me/username", {
-        method: "PUT",
-        body: JSON.stringify({ username: name }),
-      });
-      setProfile(updated);
-      setNewName(updated.username);
-      setNameSaved(true);
-      // Keep the header and menus (which read the stored user) in step.
-      await refreshUser();
-    } catch (err) {
-      setNameError(err instanceof Error ? err.message : "Couldn't change your name.");
-    } finally {
-      setSavingName(false);
     }
   }
 
@@ -181,61 +142,7 @@ export default function PortalProfilePage() {
           </h3>
 
           <div className="space-y-3">
-            <div>
-              <label className="mb-1 block text-xs" style={{ color: C.textMuted }}>
-                Display name
-              </label>
-              {profile.username_change_available_at ? (
-                <p className="text-xs" style={{ color: C.textMuted }}>
-                  You changed your name recently. You can change it again on{" "}
-                  {formatDate(profile.username_change_available_at)}.
-                </p>
-              ) : (
-                <>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={newName}
-                      onChange={(e) => {
-                        setNewName(e.target.value);
-                        setNameError("");
-                        setNameSaved(false);
-                      }}
-                      minLength={3}
-                      maxLength={30}
-                      className="w-full rounded-lg px-3 py-2 text-sm text-white focus:outline-none"
-                      style={{
-                        backgroundColor: C.bgDeep,
-                        border: `1px solid ${C.textMuted}33`,
-                      }}
-                    />
-                    <button
-                      onClick={handleNameChange}
-                      disabled={
-                        savingName ||
-                        newName.trim().length < 3 ||
-                        newName.trim().replace(/\s+/g, " ") === profile.username
-                      }
-                      className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold transition hover:opacity-90 disabled:opacity-40"
-                      style={{ backgroundColor: C.primary, color: C.bgDeep }}
-                    >
-                      {savingName ? "Saving..." : "Change"}
-                    </button>
-                  </div>
-                  <p className="mt-1 text-xs" style={{ color: C.textMuted }}>
-                    {profile.is_admin
-                      ? "As an admin you can change this at any time."
-                      : "You can change your name once every 30 days."}
-                  </p>
-                </>
-              )}
-              {nameError && <p className="mt-1 text-xs text-red-400">{nameError}</p>}
-              {nameSaved && (
-                <p className="mt-1 text-xs" style={{ color: C.primary }}>
-                  Name changed.
-                </p>
-              )}
-            </div>
+            <DisplayNameField profile={profile} onChanged={setProfile} />
 
             <div>
               <label className="mb-1 block text-xs" style={{ color: C.textMuted }}>
