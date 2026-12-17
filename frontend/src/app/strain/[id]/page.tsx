@@ -518,7 +518,7 @@ export default function StrainDetailPage() {
             className="flex flex-wrap items-start justify-between gap-4 rounded-2xl px-6 py-5"
             style={{ backgroundColor: C.bgCard, border: `1px solid ${C.textMuted}15` }}
           >
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-full sm:basis-0">
               {/* Batch-first hero — the current batch is the primary
                   identity on this page; the strain is the subtitle. Reads
                   as "Batch BN-2026-003, an Aurora by Farm Gas". */}
