@@ -32,7 +32,7 @@ export default function EarlyAccessForm({
   if (status === "done") {
     return (
       <p className={`text-base font-semibold ${className}`} style={{ color: GREEN }}>
-        Thanks! You&apos;re on the list. We&apos;ll be in touch soon.
+        Thanks! You&apos;re on the list. When you&apos;re approved we&apos;ll email you a link to create your account.
       </p>
     );
   }
@@ -73,7 +73,7 @@ export default function EarlyAccessForm({
         className="rounded-md px-5 py-2.5 text-sm font-semibold text-neutral-900 transition hover:opacity-90 disabled:opacity-60"
         style={{ backgroundColor: GREEN }}
       >
-        {status === "sending" ? "Sending..." : "Get early access"}
+        {status === "sending" ? "Sending..." : "Request access"}
       </button>
       {status === "error" && (
         <p className="text-sm text-red-400 sm:basis-full">

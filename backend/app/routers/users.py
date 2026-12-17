@@ -18,7 +18,7 @@ from app.database import get_db
 import json
 import re
 
-from app.models import ActivityLog, Batch, PasswordResetToken, Review, ReviewStatus, User, UserFollow
+from app.models import ActivityLog, Batch, EarlyAccessSignup, PasswordResetToken, Review, ReviewStatus, User, UserFollow
 from app.schemas.users import (
     EmblemResponse,
     ForgotPasswordRequest,
@@ -32,7 +32,9 @@ from app.schemas.users import (
     UserUpdate,
     UsernameChange,
 )
+from app.routers.early_access import account_has_access, find_invite
 from app.services.email import send_password_reset_email
+from app.services.notify import notify_new_signup
 from app.services.emblems import get_all_emblems_with_status
 from app.services.ranks import get_progression, maybe_promote
 
@@ -40,10 +42,31 @@ router = APIRouter(prefix="/users", tags=["users"])
 
 
 @router.post("/register", response_model=TokenResponse, status_code=201)
-async def register(data: UserCreate, db: AsyncSession = Depends(get_db)):
+async def register(
+    data: UserCreate,
+    background: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+):
+    # During early access, accounts can only be made from a create-account
+    # link the owner sent after approving someone (/register?invite=...).
+    # The account gets the email the link was made for. Admins can always
+    # sign up, so the owner can't lock themselves out.
+    if settings.INVITE_ONLY_SIGNUP and data.email.strip().lower() not in settings.admin_email_list:
+        invite = await find_invite(db, data.invite or "")
+        if invite is None:
+            raise HTTPException(
+                status_code=403,
+                detail="DataStrain is invite-only for now. Request access on the home page "
+                "and we'll email you a link to create your account.",
+            )
+        data.email = invite.email
+
     # Check uniqueness
     existing = await db.execute(
-        select(User).where((User.email == data.email) | (User.username == data.username))
+        select(User).where(
+            (func.lower(User.email) == data.email.strip().lower())
+            | (User.username == data.username)
+        )
     )
     if existing.scalar_one_or_none():
         raise HTTPException(status_code=409, detail="Email or username already taken")
@@ -57,6 +80,17 @@ async def register(data: UserCreate, db: AsyncSession = Depends(get_db)):
     db.add(user)
     await db.flush()
     await db.refresh(user)
+
+    # During early access a new account waits for the owner to switch it on
+    # in /admin/early-access, so put it on that list (once) and ping them.
+    email = (user.email or "").strip().lower()
+    if email and not await account_has_access(db, email):
+        listed = await db.scalar(
+            select(EarlyAccessSignup.id).where(EarlyAccessSignup.email == email)
+        )
+        if listed is None:
+            db.add(EarlyAccessSignup(email=email, source="account"))
+            background.add_task(notify_new_signup, email, "account")
 
     token = create_access_token({"sub": str(user.id)})
     resp = UserResponse.model_validate(user)

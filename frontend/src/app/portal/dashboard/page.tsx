@@ -153,7 +153,7 @@ export default function PortalDashboard() {
         p = await apiFetch<MeProfile>("/users/me");
       } catch (err) {
         console.warn("[dashboard] /users/me failed, clearing stale auth:", err);
-        logout();
+        await logout();
         router.push("/login");
         return;
       }

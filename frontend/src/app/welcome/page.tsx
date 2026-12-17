@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { headers } from "next/headers";
 import EarlyAccessForm from "./EarlyAccessForm";
 
 /**
- * Public landing page. While the site is in early access (PREVIEW_PASSWORD
- * set), middleware rewrites "/" here for anyone without the access cookie,
- * so datastrain.co.uk shows this page and the rest of the app stays behind
- * the password screen. Early-access members use the "Enter DataStrain" link.
+ * Public landing page. While the site is in early access (PREVIEW_SECRET
+ * set), middleware shows this page, at the URL they opened, to anyone who
+ * is signed out or whose account isn't switched on yet. From here they
+ * request access with their email (it lands in /admin/early-access) or sign
+ * in. Accounts are only created from the link we email on approval.
  */
 
 export const metadata: Metadata = {
@@ -18,7 +20,13 @@ export const metadata: Metadata = {
 
 const BG = "#222222";
 const GREEN = "#8ff09a";
-const ENTER_HREF = "/preview-login?redirect=/";
+
+/** Where "Sign in" should bring them back to: the page they tried to open. */
+async function signInHref(): Promise<string> {
+  const path = (await headers()).get("x-ds-path") || "/";
+  const safe = path.startsWith("/") && !path.startsWith("//") ? path : "/";
+  return safe === "/" ? "/login" : `/login?redirect=${encodeURIComponent(safe)}`;
+}
 
 const FEATURES = [
   {
@@ -38,22 +46,38 @@ const FEATURES = [
   },
 ];
 
-function EnterLink({ className = "" }: { className?: string }) {
+function RequestAccess({
+  source,
+  signIn,
+  className = "",
+}: {
+  source: string;
+  signIn: string;
+  className?: string;
+}) {
   return (
-    <p className={`text-sm text-neutral-300 ${className}`}>
-      Already have early access?{" "}
-      <Link
-        href={ENTER_HREF}
-        className="font-semibold underline-offset-4 hover:underline"
-        style={{ color: GREEN }}
-      >
-        Enter DataStrain &rarr;
-      </Link>
-    </p>
+    <div className={`flex w-full flex-col items-center gap-4 ${className}`}>
+      <EarlyAccessForm source={source} />
+      <p className="max-w-sm text-xs text-neutral-400">
+        We&apos;re letting people in a few at a time. Request access and we&apos;ll email you a
+        link to create your account once you&apos;re approved.
+      </p>
+      <p className="text-sm text-neutral-300">
+        Already have an account?{" "}
+        <Link
+          href={signIn}
+          className="font-semibold underline-offset-4 hover:underline"
+          style={{ color: GREEN }}
+        >
+          Sign in &rarr;
+        </Link>
+      </p>
+    </div>
   );
 }
 
-export default function WelcomePage() {
+export default async function WelcomePage() {
+  const signIn = await signInHref();
   return (
     <div className="min-h-screen" style={{ backgroundColor: BG }}>
       {/* The floating bug-report launcher is for testers inside the app. */}
@@ -70,11 +94,11 @@ export default function WelcomePage() {
           className="h-10 w-auto"
         />
         <Link
-          href={ENTER_HREF}
+          href={signIn}
           className="absolute right-6 hidden rounded-lg border px-4 py-2 text-sm font-semibold transition hover:bg-white/5 sm:block"
           style={{ borderColor: `${GREEN}66`, color: GREEN }}
         >
-          Early access login
+          Sign in
         </Link>
       </header>
 
@@ -107,8 +131,7 @@ export default function WelcomePage() {
             Coming Soon
           </p>
 
-          <EarlyAccessForm source="landing-hero" className="mt-10" />
-          <EnterLink className="mt-5" />
+          <RequestAccess source="landing-hero" signIn={signIn} className="mt-10" />
         </div>
       </section>
 
@@ -147,8 +170,7 @@ export default function WelcomePage() {
         <p className="mt-4" style={{ color: GREEN }}>
           Help us build a smarter cannabis community.
         </p>
-        <EarlyAccessForm source="landing-footer" className="mt-10" />
-        <EnterLink className="mt-5" />
+        <RequestAccess source="landing-footer" signIn={signIn} className="mt-10" />
       </section>
 
       {/* ── Footer ─────────────────────────────────────────────────── */}

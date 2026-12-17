@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     # SIGNUP_NOTIFY_FROM. Resend only delivers to other people once the
     # sender's domain is verified in Resend.
     EMAIL_FROM: str = ""
+    # Early access: new accounts need a create-account link from an approval
+    # (see routers/early_access.py). Admins can always sign up. Set false to
+    # let anyone register once the site opens up.
+    INVITE_ONLY_SIGNUP: bool = True
     # Public site address, used for links in sign-up pings and reset emails.
     SITE_URL: str = "https://www.datastrain.co.uk"
 

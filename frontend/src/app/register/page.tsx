@@ -5,7 +5,8 @@ import { brand } from "@/lib/brand";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { FormEvent, Suspense, useState } from "react";
+import { apiFetch } from "@/lib/api";
+import { FormEvent, Suspense, useEffect, useState } from "react";
 
 // Only honour redirects that stay on this app, so a crafted ?redirect=https://…
 // can't bounce a fresh session off to a phishing site.
@@ -28,12 +29,30 @@ function RegisterPageInner() {
   const params = useSearchParams();
   const redirect = safeRedirect(params.get("redirect"));
   const [username, setUsername] = useState("");
-  // Approved early-access members arrive with ?email= from the access screen.
+  // During early access, accounts are made from the link we email on
+  // approval: /register?invite=<token>. The invite fixes the email.
+  const invite = params.get("invite");
+  const [inviteState, setInviteState] = useState<"none" | "checking" | "ok" | "bad">(
+    invite ? "checking" : "none",
+  );
+  // No invite: only admins (whose emails the backend always accepts) and
+  // sites with invite-only sign-up turned off can use the form.
+  const [showAnyway, setShowAnyway] = useState(false);
   const [email, setEmail] = useState(params.get("email") || "");
   const [password, setPassword] = useState("");
   const [isVerified, setIsVerified] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!invite) return;
+    apiFetch<{ email: string }>(`/early-access/invite/${encodeURIComponent(invite)}`)
+      .then((r) => {
+        setEmail(r.email);
+        setInviteState("ok");
+      })
+      .catch(() => setInviteState("bad"));
+  }, [invite]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -44,8 +63,10 @@ function RegisterPageInner() {
     setError("");
     setLoading(true);
     try {
-      await register(username, email, password, isVerified);
-      window.location.href = redirect;
+      const access = await register(username, email, password, isVerified, invite);
+      // New accounts wait for the owner to switch them on, unless already
+      // approved (e.g. invited by email from /admin/early-access).
+      window.location.href = access === false ? "/access-pending" : redirect;
     } catch (err: any) {
       setError(err.message || "Registration failed");
       setLoading(false);
@@ -78,6 +99,42 @@ function RegisterPageInner() {
           <h1 className="text-2xl font-bold">Create Account</h1>
         </div>
 
+        {inviteState === "checking" ? (
+          <p className="text-center text-sm" style={{ color: brand.textMuted }}>
+            Checking your invite...
+          </p>
+        ) : (inviteState === "bad" || inviteState === "none") && !showAnyway ? (
+          <div className="space-y-4 text-center">
+            <p className="text-sm" style={{ color: brand.textMuted }}>
+              {inviteState === "bad"
+                ? "This invite link isn't valid any more. It may have been replaced by a newer one: check your email for the latest link, or request access again."
+                : "DataStrain is invite-only for now. Request access with your email and, once you're approved, we'll email you a link to create your account."}
+            </p>
+            <Link
+              href="/"
+              className="inline-block rounded-lg px-5 py-2.5 text-sm font-bold"
+              style={{ backgroundColor: brand.primary, color: brand.bgDeep }}
+            >
+              Request access
+            </Link>
+            {inviteState === "none" && (
+              <button
+                type="button"
+                onClick={() => setShowAnyway(true)}
+                className="block w-full text-xs underline"
+                style={{ color: brand.textMuted }}
+              >
+                I&apos;m an admin
+              </button>
+            )}
+          </div>
+        ) : (
+        <>
+        {inviteState === "ok" && (
+          <p className="mb-4 text-center text-sm" style={{ color: brand.textMuted }}>
+            You&apos;ve been approved. Create your account below.
+          </p>
+        )}
         {error && (
           <div className="mb-4 rounded-lg bg-red-900/50 p-3 text-sm text-red-300">
             {error}
@@ -109,7 +166,8 @@ function RegisterPageInner() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="w-full rounded-lg px-4 py-2 text-white focus:outline-none"
+              readOnly={inviteState === "ok"}
+              className="w-full rounded-lg px-4 py-2 text-white focus:outline-none read-only:opacity-70"
               style={inputStyle}
             />
           </div>
@@ -153,6 +211,8 @@ function RegisterPageInner() {
             {loading ? "Creating account..." : "Create Account"}
           </button>
         </form>
+        </>
+        )}
 
         <p className="mt-4 text-center text-sm" style={{ color: brand.textMuted }}>
           Already have an account?{" "}

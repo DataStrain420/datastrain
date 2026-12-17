@@ -596,10 +596,12 @@ class EarlyAccessSignup(Base):
 
 
 class EarlyAccessPass(Base):
-    """Personal access password the owner gave an approved early-access
-    sign-up. Lets that person past the site's preview gate so they can
-    create an account. A separate table (not columns on
-    early_access_signups) because startup create_all only adds new tables."""
+    """An email the owner has approved for early access: the account with
+    this email may use the site (revoked_at set = switched off). A separate
+    table (not columns on early_access_signups or users) because startup
+    create_all only adds new tables. password_hash is left over from when
+    approval meant a personal access password and now holds the hash of a
+    random value nobody knows."""
 
     __tablename__ = "early_access_passes"
 
@@ -609,6 +611,18 @@ class EarlyAccessPass(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class EarlyAccessDenial(Base):
+    """An early-access sign-up the owner turned down. Its own table, like
+    early_access_passes, because startup create_all only adds new tables.
+    Approving the email later deletes the row."""
+
+    __tablename__ = "early_access_denials"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
 class PasswordResetToken(Base):

@@ -1,3 +1,4 @@
+import hashlib
 import re
 import secrets
 
@@ -5,13 +6,15 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import get_current_admin, hash_password, verify_password
+from app.auth import get_current_admin, get_current_user
+from app.config import settings
 from app.database import get_db
-from app.models import EarlyAccessPass, EarlyAccessSignup
+from app.models import EarlyAccessDenial, EarlyAccessPass, EarlyAccessSignup, User
+from app.services.email import send_access_on_email, send_invite_email
 from app.services.notify import notify_new_signup
 
 # Deliberately loose: one "@", a dot in the domain, no spaces. Avoids adding
@@ -67,25 +70,6 @@ def _now() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-# No 0/O/1/I/L so a password read out or retyped from a message is unambiguous.
-_PASS_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
-
-
-def generate_access_password() -> str:
-    """Readable random password like K7QM-4XPA-9RTD (about 59 bits)."""
-    chars = "".join(secrets.choice(_PASS_ALPHABET) for _ in range(12))
-    return "-".join(chars[i : i + 4] for i in range(0, 12, 4))
-
-
-def _as_generated_password(v: str) -> str | None:
-    """Rewrite a typed password in the generated K7QM-4XPA-9RTD shape:
-    upper case, spaces and dashes ignored. None if it can't be one."""
-    chars = re.sub(r"[\s-]", "", v).upper()
-    if len(chars) != 12 or any(c not in _PASS_ALPHABET for c in chars):
-        return None
-    return "-".join(chars[i : i + 4] for i in range(0, 12, 4))
-
-
 def _normalize_email(v: str) -> str:
     v = v.strip().lower()
     if not _EMAIL_RE.match(v):
@@ -97,10 +81,12 @@ class EarlyAccessSignupResponse(BaseModel):
     email: str
     source: str | None
     created_at: datetime | None
-    # "approved", "revoked", or None when no password has been given yet.
+    # "approved", "revoked", "denied", or None while the request is pending.
     access: str | None = None
     approved_at: datetime | None = None
     last_used_at: datetime | None = None
+    # Whether a DataStrain account exists with this email.
+    has_account: bool = False
 
 
 @router.get("", response_model=list[EarlyAccessSignupResponse])
@@ -121,12 +107,22 @@ async def list_early_access(
         )
     )
     passes = {p.email: p for p in await db.scalars(select(EarlyAccessPass))}
+    accounts = {
+        (u.email or "").lower(): u
+        for u in await db.scalars(select(User))
+        if u.email
+    }
+    denials = {d.email: d for d in await db.scalars(select(EarlyAccessDenial))}
 
     def status(email: str) -> dict:
+        d = denials.get(email)
+        if d is not None:
+            return {"access": "denied", "approved_at": None, "last_used_at": None}
         p = passes.get(email)
         if p is None:
-            return {}
+            return {"has_account": email in accounts}
         return {
+            "has_account": email in accounts,
             "access": "revoked" if p.revoked_at else "approved",
             "approved_at": p.created_at,
             "last_used_at": p.last_used_at,
@@ -142,6 +138,16 @@ async def list_early_access(
                         email=p.email, source="invited", created_at=p.created_at, **status(p.email)
                     )
                 )
+        # Accounts made before sign-ups were added to this list automatically.
+        # Admins always have access, so they aren't requests.
+        listed = all_signups | set(passes) | set(settings.admin_email_list)
+        for email, u in sorted(accounts.items(), key=lambda kv: kv[1].id, reverse=True):
+            if email not in listed:
+                out.append(
+                    EarlyAccessSignupResponse(
+                        email=email, source="account", created_at=u.created_at, **status(email)
+                    )
+                )
     for r in rows:
         out.append(
             EarlyAccessSignupResponse(
@@ -153,51 +159,118 @@ async def list_early_access(
 
 class ApproveRequest(BaseModel):
     email: str = Field(max_length=320)
-    # Leave empty to have one generated.
-    password: str | None = Field(default=None, max_length=128)
+    # Email them the create-account link (or "you're in" if they already
+    # have an account). Off = the admin sends the link themselves.
+    send_email: bool = True
 
     @field_validator("email")
     @classmethod
     def _valid_email(cls, v: str) -> str:
         return _normalize_email(v)
 
-    @field_validator("password")
-    @classmethod
-    def _valid_password(cls, v: str | None) -> str | None:
-        if v is None:
-            return None
-        v = v.strip()
-        if not v:
-            return None
-        if len(v) < 8:
-            raise ValueError("Password must be at least 8 characters")
-        return v
-
 
 class ApproveResponse(BaseModel):
+    ok: bool
     email: str
-    password: str
+    has_account: bool
+    # Only for people without an account yet: the secret part of their
+    # create-account link (/register?invite=...). Shown once; approving
+    # again makes a new one and the old link stops working.
+    invite_token: str | None = None
+    # Whether an email is on its way (needs RESEND_API_KEY on the backend).
+    emailed: bool = False
+
+
+def hash_invite_token(token: str) -> str:
+    return "invite:" + hashlib.sha256(token.encode()).hexdigest()
+
+
+def invite_url(token: str) -> str:
+    return f"{settings.SITE_URL.rstrip('/')}/register?invite={token}"
 
 
 @router.post("/approve", response_model=ApproveResponse)
 async def approve_early_access(
     body: ApproveRequest,
+    background: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     _admin: dict = Depends(get_current_admin),
 ):
-    """Admin-only: give someone their own access password. Approving the
-    same address again replaces their password and lifts any revoke. The
-    plain password is returned once, here, and only its hash is stored."""
-    password = body.password or generate_access_password()
+    """Admin-only: let this person in. If they have no account yet, they get
+    a create-account link (/register?invite=...), which is the only way to
+    make an account during early access. Approving again lifts a revoke or
+    a denial and, for someone without an account, makes a fresh link.
+
+    Approvals live in early_access_passes (one row per email). Its
+    password_hash column dates from when approval meant a personal access
+    password; it now holds the SHA-256 of the current invite token (prefixed
+    "invite:"), because startup create_all can't add or rename columns."""
+    has_account = (
+        await db.scalar(select(User.id).where(func.lower(User.email) == body.email))
+    ) is not None
+    token = None if has_account else secrets.token_urlsafe(24)
+    token_hash = hash_invite_token(token) if token else None
+
     existing = await db.scalar(select(EarlyAccessPass).where(EarlyAccessPass.email == body.email))
     if existing is None:
-        db.add(EarlyAccessPass(email=body.email, password_hash=hash_password(password)))
+        db.add(
+            EarlyAccessPass(
+                email=body.email,
+                password_hash=token_hash or hash_invite_token(secrets.token_urlsafe(24)),
+            )
+        )
     else:
-        existing.password_hash = hash_password(password)
-        existing.revoked_at = None
-        existing.created_at = _now()
-    await db.commit()
-    return ApproveResponse(email=body.email, password=password)
+        if token_hash:
+            existing.password_hash = token_hash
+        if existing.revoked_at is not None:
+            existing.revoked_at = None
+            existing.created_at = _now()
+    # Approving someone who was denied earlier reverses the denial.
+    await db.execute(delete(EarlyAccessDenial).where(EarlyAccessDenial.email == body.email))
+    try:
+        await db.commit()
+    except IntegrityError:
+        # Approved twice at once; the other request won and holds the link.
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Approved twice at once. Please try again.")
+
+    emailed = False
+    if body.send_email:
+        if token:
+            background.add_task(send_invite_email, body.email, invite_url(token))
+        else:
+            background.add_task(send_access_on_email, body.email)
+        emailed = bool(settings.RESEND_API_KEY)
+    return ApproveResponse(
+        ok=True, email=body.email, has_account=has_account, invite_token=token, emailed=emailed
+    )
+
+
+class InviteInfo(BaseModel):
+    email: str
+
+
+async def find_invite(db: AsyncSession, token: str) -> EarlyAccessPass | None:
+    """The approval this create-account link belongs to, if it still works."""
+    if not token:
+        return None
+    p = await db.scalar(
+        select(EarlyAccessPass).where(EarlyAccessPass.password_hash == hash_invite_token(token))
+    )
+    if p is None or p.revoked_at is not None:
+        return None
+    denied = await db.scalar(select(EarlyAccessDenial.id).where(EarlyAccessDenial.email == p.email))
+    return None if denied is not None else p
+
+
+@router.get("/invite/{token}", response_model=InviteInfo)
+async def get_invite(token: str, db: AsyncSession = Depends(get_db)):
+    """Public: the email a create-account link is for, so the sign-up form
+    can fill it in. 404 if the link is wrong, replaced, or switched off."""
+    p = await find_invite(db, token)
+    if p is None:
+        raise HTTPException(status_code=404, detail="This invite link isn't valid any more")
+    return InviteInfo(email=p.email)
 
 
 class EmailOnly(BaseModel):
@@ -215,44 +288,80 @@ async def revoke_early_access(
     db: AsyncSession = Depends(get_db),
     _admin: dict = Depends(get_current_admin),
 ):
-    """Admin-only: stop someone's access password from working."""
+    """Admin-only: turn off an approved account's access. They're signed
+    out of the site the next time they open it."""
     p = await db.scalar(select(EarlyAccessPass).where(EarlyAccessPass.email == body.email))
     if p is None:
-        raise HTTPException(status_code=404, detail="No access password for that email")
+        raise HTTPException(status_code=404, detail="That email isn't approved")
     p.revoked_at = _now()
     await db.commit()
     return EarlyAccessResponse(ok=True)
 
 
-class VerifyRequest(BaseModel):
-    email: str = Field(max_length=320)
-    password: str = Field(max_length=128)
-
-
-# Checked against when the email has no pass, so a wrong email takes as
-# long as a wrong password and the timing doesn't reveal who is approved.
-_DUMMY_HASH = hash_password(generate_access_password())
-
-
-@router.post("/verify", response_model=EarlyAccessResponse)
-async def verify_early_access(body: VerifyRequest, db: AsyncSession = Depends(get_db)):
-    """Public: check an approved person's email and access password. Called
-    by the frontend's preview-login route before it lets them in."""
-    email = body.email.strip().lower()
-    password = body.password.strip()
-    p = await db.scalar(select(EarlyAccessPass).where(EarlyAccessPass.email == email))
-    ok = verify_password(password, p.password_hash if p else _DUMMY_HASH)
-    if not ok:
-        # Generated passwords are upper-case groups like K7QM-4XPA-9RTD.
-        # People often retype them in lower case or without the dashes
-        # (phones lower-case by default), so accept that form as well.
-        alt = _as_generated_password(password)
-        if alt is not None and alt != password:
-            # Checked against the dummy hash for unknown emails too, so the
-            # response time doesn't reveal who has a pass.
-            ok = verify_password(alt, p.password_hash if p else _DUMMY_HASH)
-    if not ok or p is None or p.revoked_at is not None:
-        raise HTTPException(status_code=401, detail="Incorrect email or password")
-    p.last_used_at = _now()
-    await db.commit()
+@router.post("/deny", response_model=EarlyAccessResponse)
+async def deny_early_access(
+    body: EmailOnly,
+    db: AsyncSession = Depends(get_db),
+    _admin: dict = Depends(get_current_admin),
+):
+    """Admin-only: turn down a pending request. Nothing is sent to the
+    person; they just never get in. If they were approved, that's turned
+    off. Approve them later to reverse this."""
+    known = await db.scalar(
+        select(EarlyAccessSignup.id).where(EarlyAccessSignup.email == body.email)
+    ) or await db.scalar(select(User.id).where(func.lower(User.email) == body.email))
+    p = await db.scalar(select(EarlyAccessPass).where(EarlyAccessPass.email == body.email))
+    if known is None and p is None:
+        raise HTTPException(status_code=404, detail="No request from that email")
+    if p is not None and p.revoked_at is None:
+        p.revoked_at = _now()
+    exists = await db.scalar(
+        select(EarlyAccessDenial.id).where(EarlyAccessDenial.email == body.email)
+    )
+    if exists is None:
+        db.add(EarlyAccessDenial(email=body.email))
+    try:
+        await db.commit()
+    except IntegrityError:
+        # Denied twice at once; the other request won.
+        await db.rollback()
     return EarlyAccessResponse(ok=True)
+
+
+async def account_has_access(db: AsyncSession, email: str | None) -> bool:
+    """True if this account may use the site during early access: admins
+    always, everyone else once approved and not revoked or denied."""
+    email = (email or "").strip().lower()
+    if not email:
+        return False
+    if email in settings.admin_email_list:
+        return True
+    p = await db.scalar(select(EarlyAccessPass).where(EarlyAccessPass.email == email))
+    if p is None or p.revoked_at is not None:
+        return False
+    denied = await db.scalar(select(EarlyAccessDenial.id).where(EarlyAccessDenial.email == email))
+    return denied is None
+
+
+class MyAccessResponse(BaseModel):
+    email: str
+    access: bool
+
+
+@router.get("/me", response_model=MyAccessResponse)
+async def my_early_access(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """The signed-in account's early-access status. The frontend's
+    /api/preview-login route calls this with the person's own token before
+    it lets them past the site's gate, and again each time they open the
+    site, so turning someone off takes effect on their next visit."""
+    email = (current_user.email or "").lower()
+    ok = await account_has_access(db, email)
+    if ok:
+        p = await db.scalar(select(EarlyAccessPass).where(EarlyAccessPass.email == email))
+        if p is not None:
+            p.last_used_at = _now()
+            await db.commit()
+    return MyAccessResponse(email=email, access=ok)
