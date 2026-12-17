@@ -54,6 +54,7 @@ export interface CardData {
 const C = brand;
 
 import StrainTypeIcon, { typeLabel } from "@/components/StrainTypeIcon";
+import StrainImagePlaceholder from "@/components/StrainImagePlaceholder";
 
 type RankTier = "legendary" | "rare" | "standard" | "common";
 
@@ -482,20 +483,24 @@ export default function StrainCard({ card }: { card: CardData }) {
             className="relative mx-4 flex h-52 items-center justify-center overflow-hidden rounded-xl transition hover:brightness-110"
             style={{ backgroundColor: C.bgDeep }}
           >
-            <img
-              src={
-                card.strain_image_url && !imgError
-                  ? card.strain_image_url.startsWith("http")
+            {card.strain_image_url && !imgError ? (
+              <img
+                src={
+                  card.strain_image_url.startsWith("http") || card.strain_image_url.startsWith("/images/")
                     ? card.strain_image_url
-                    : card.strain_image_url.startsWith("/images/")
-                      ? card.strain_image_url
-                      : `${(process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001/api/v1").replace(/\/api\/v1\/?$/, "")}${card.strain_image_url}`
-                  : "/images/strain-placeholder.png"
-              }
-              alt={card.strain_name}
-              className="h-full w-full rounded-xl object-cover"
-              onError={handleImgError}
-            />
+                    : `${(process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001/api/v1").replace(/\/api\/v1\/?$/, "")}${card.strain_image_url}`
+                }
+                alt={card.strain_name}
+                className="h-full w-full rounded-xl object-cover"
+                onError={handleImgError}
+              />
+            ) : (
+              <StrainImagePlaceholder
+                name={card.strain_name}
+                type={card.strain_type}
+                className="rounded-xl"
+              />
+            )}
           </Link>
 
           {/* ── Attribute row: type + irradiation | THC + CBD ──────────── */}

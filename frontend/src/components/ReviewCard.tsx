@@ -6,6 +6,7 @@ import { brand } from "@/lib/brand";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { getTier } from "@/lib/ranks";
+import StrainImagePlaceholder from "@/components/StrainImagePlaceholder";
 
 interface CommentData {
   id: number;
@@ -236,15 +237,15 @@ export default function ReviewCard({
   // Fetch the batch's strain image for the small thumbnail next to the
   // strain name. The reviews endpoint doesn't include strain_image_url, so
   // we hit the cards endpoint per review. Small (one-time) extra request.
-  // Default to the bundled placeholder so the thumbnail slot always renders;
-  // overwrites with the real strain image once the per-batch card fetch
-  // resolves (if the batch has one).
-  const STRAIN_PLACEHOLDER = "/images/strain-placeholder.png";
-  const [strainImage, setStrainImage] = useState<string>(STRAIN_PLACEHOLDER);
+  // Until (or unless) a real image arrives, the thumbnail slot shows a
+  // monogram placeholder tinted by strain type.
+  const [strainImage, setStrainImage] = useState<string | null>(null);
+  const [strainType, setStrainType] = useState<string | null>(null);
   useEffect(() => {
     if (!batchId) return;
-    apiFetch<{ strain_image_url?: string | null }>(`/batches/${batchId}/card`)
+    apiFetch<{ strain_image_url?: string | null; strain_type?: string | null }>(`/batches/${batchId}/card`)
       .then((c) => {
+        if (c.strain_type) setStrainType(c.strain_type);
         if (!c.strain_image_url) return;
         const apiBase = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001/api/v1").replace(/\/api\/v1\/?$/, "");
         const url = c.strain_image_url.startsWith("http") || c.strain_image_url.startsWith("/images/")
@@ -254,6 +255,17 @@ export default function ReviewCard({
       })
       .catch(() => {});
   }, [batchId]);
+
+  const thumb = strainImage ? (
+    <img
+      src={strainImage}
+      alt={strainName}
+      className="h-full w-full object-cover"
+      onError={() => setStrainImage(null)}
+    />
+  ) : (
+    <StrainImagePlaceholder name={strainName} type={strainType} size="thumb" />
+  );
 
   // Comments state
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -414,23 +426,19 @@ export default function ReviewCard({
           {strainId ? (
             <Link
               href={`/strain/${strainId}`}
-              className="shrink-0"
+              className="block h-14 w-14 shrink-0 overflow-hidden rounded-lg transition hover:brightness-110"
+              style={{ border: `1px solid ${brand.textMuted}22` }}
               onClick={(e) => e.stopPropagation()}
             >
-              <img
-                src={strainImage}
-                alt={strainName}
-                className="h-14 w-14 rounded-lg object-cover transition hover:brightness-110"
-                style={{ border: `1px solid ${brand.textMuted}22` }}
-              />
+              {thumb}
             </Link>
           ) : (
-            <img
-              src={strainImage}
-              alt={strainName}
-              className="h-14 w-14 shrink-0 rounded-lg object-cover"
+            <div
+              className="h-14 w-14 shrink-0 overflow-hidden rounded-lg"
               style={{ border: `1px solid ${brand.textMuted}22` }}
-            />
+            >
+              {thumb}
+            </div>
           )}
 
           <div className="min-w-0 flex-1">
