@@ -27,6 +27,7 @@ from app.schemas.reviews import (
     ReviewUpdateStep2,
 )
 from app.services.image_service import save_upload
+from app.services.vocab import canonical_condition, canonical_effects
 from app.services.kudos import award_kudos
 
 router = APIRouter(prefix="/reviews", tags=["reviews"])
@@ -249,7 +250,7 @@ async def update_review_step2(
     if data.consumption_method is not None:
         review.consumption_method = data.consumption_method
     if data.effects is not None:
-        review.effects = json.dumps(data.effects)
+        review.effects = json.dumps(canonical_effects(data.effects))
     review.conditions_public = data.conditions_public
     if data.condition_efficacy_rating is not None:
         review.condition_efficacy_rating = data.condition_efficacy_rating
@@ -269,7 +270,7 @@ async def update_review_step2(
         for cond in data.condition_ratings:
             cr = ConditionRating(
                 review_id=review.id,
-                condition_name=cond.condition_name,
+                condition_name=canonical_condition(cond.condition_name),
                 efficacy_rating=cond.efficacy_rating,
             )
             db.add(cr)

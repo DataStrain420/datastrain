@@ -351,9 +351,10 @@ async def seed():
         PLACEHOLDER_PHOTO = "/images/strain-placeholder.png"
 
         EFFECTS_POOL = [
-            "Relaxed", "Euphoric", "Creative", "Sleepy", "Uplifted",
-            "Focused", "Happy", "Hungry", "Energised", "Calm",
-            "Amused", "Giggly", "Tingly", "Aroused", "Talkative",
+            # Same words as the review form (app/services/vocab.py)
+            "Relaxed", "Euphoric", "Creative", "Sleepy", "Couch-Locked",
+            "Focused", "Happy", "Hungry", "Energetic", "Motivated",
+            "Amused", "Giggly", "Tingly", "Aroused", "Chatty",
         ]
 
         FLAVOURS_POOL = [
@@ -367,7 +368,7 @@ async def seed():
             "Anxiety", "Insomnia", "Chronic Pain", "Depression",
             "PTSD", "Migraines", "Nausea", "ADHD",
             "Muscle Spasms", "Appetite Loss", "Arthritis",
-            "Fibromyalgia", "Epilepsy", "Stress",
+            "Fibromyalgia", "Epilepsy", "Inflammation",
         ]
 
         review_count = 0

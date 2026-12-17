@@ -30,7 +30,7 @@ const strainsMega = {
     { label: "Sleepy", href: "/strains?effect=Sleepy", icon: "\u{1F4A4}" },
     { label: "Creative", href: "/strains?effect=Creative", icon: "\u{1F3A8}" },
     { label: "Focused", href: "/strains?effect=Focused", icon: "\u{1F3AF}" },
-    { label: "Calm", href: "/strains?effect=Calm", icon: "\u{1F9D8}" },
+    { label: "Happy", href: "/strains?effect=Happy", icon: "\u{1F60A}" },
   ],
   byCondition: [
     { label: "Anxiety", href: "/strains?condition=Anxiety", icon: "\u{1F630}" },
@@ -101,6 +101,8 @@ const conditionsMega = [
   { label: "ADHD", href: "/strains?condition=ADHD", icon: "\u{26A1}" },
   { label: "Arthritis", href: "/strains?condition=Arthritis", icon: "\u{1F9B4}" },
   { label: "Fibromyalgia", href: "/strains?condition=Fibromyalgia", icon: "\u{1FA7A}" },
+  { label: "Inflammation", href: "/strains?condition=Inflammation", icon: "\u{1F534}" },
+  { label: "Epilepsy", href: "/strains?condition=Epilepsy", icon: "\u{26A1}" },
 ];
 
 /* ── Section definitions shown at the left of each mega menu ──────────────── */
