@@ -5,13 +5,13 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import get_current_admin, hash_password, verify_password
 from app.database import get_db
-from app.models import EarlyAccessPass, EarlyAccessSignup
+from app.models import EarlyAccessDenial, EarlyAccessPass, EarlyAccessSignup
 from app.services.notify import notify_new_signup
 
 # Deliberately loose: one "@", a dot in the domain, no spaces. Avoids adding
@@ -77,6 +77,15 @@ def generate_access_password() -> str:
     return "-".join(chars[i : i + 4] for i in range(0, 12, 4))
 
 
+def _as_generated_password(v: str) -> str | None:
+    """Rewrite a typed password in the generated K7QM-4XPA-9RTD shape:
+    upper case, spaces and dashes ignored. None if it can't be one."""
+    chars = re.sub(r"[\s-]", "", v).upper()
+    if len(chars) != 12 or any(c not in _PASS_ALPHABET for c in chars):
+        return None
+    return "-".join(chars[i : i + 4] for i in range(0, 12, 4))
+
+
 def _normalize_email(v: str) -> str:
     v = v.strip().lower()
     if not _EMAIL_RE.match(v):
@@ -88,7 +97,7 @@ class EarlyAccessSignupResponse(BaseModel):
     email: str
     source: str | None
     created_at: datetime | None
-    # "approved", "revoked", or None when no password has been given yet.
+    # "approved", "revoked", "denied", or None while the request is pending.
     access: str | None = None
     approved_at: datetime | None = None
     last_used_at: datetime | None = None
@@ -112,8 +121,12 @@ async def list_early_access(
         )
     )
     passes = {p.email: p for p in await db.scalars(select(EarlyAccessPass))}
+    denials = {d.email: d for d in await db.scalars(select(EarlyAccessDenial))}
 
     def status(email: str) -> dict:
+        d = denials.get(email)
+        if d is not None:
+            return {"access": "denied", "approved_at": None, "last_used_at": None}
         p = passes.get(email)
         if p is None:
             return {}
@@ -187,6 +200,8 @@ async def approve_early_access(
         existing.password_hash = hash_password(password)
         existing.revoked_at = None
         existing.created_at = _now()
+    # Approving someone who was denied earlier reverses the denial.
+    await db.execute(delete(EarlyAccessDenial).where(EarlyAccessDenial.email == body.email))
     await db.commit()
     return ApproveResponse(email=body.email, password=password)
 
@@ -215,6 +230,36 @@ async def revoke_early_access(
     return EarlyAccessResponse(ok=True)
 
 
+@router.post("/deny", response_model=EarlyAccessResponse)
+async def deny_early_access(
+    body: EmailOnly,
+    db: AsyncSession = Depends(get_db),
+    _admin: dict = Depends(get_current_admin),
+):
+    """Admin-only: turn down a pending request. Nothing is sent to the
+    person; they just never get a password. If they already had one it
+    stops working. Approve them later to reverse this."""
+    known = await db.scalar(
+        select(EarlyAccessSignup.id).where(EarlyAccessSignup.email == body.email)
+    )
+    p = await db.scalar(select(EarlyAccessPass).where(EarlyAccessPass.email == body.email))
+    if known is None and p is None:
+        raise HTTPException(status_code=404, detail="No request from that email")
+    if p is not None and p.revoked_at is None:
+        p.revoked_at = _now()
+    exists = await db.scalar(
+        select(EarlyAccessDenial.id).where(EarlyAccessDenial.email == body.email)
+    )
+    if exists is None:
+        db.add(EarlyAccessDenial(email=body.email))
+    try:
+        await db.commit()
+    except IntegrityError:
+        # Denied twice at once; the other request won.
+        await db.rollback()
+    return EarlyAccessResponse(ok=True)
+
+
 class VerifyRequest(BaseModel):
     email: str = Field(max_length=320)
     password: str = Field(max_length=128)
@@ -233,6 +278,15 @@ async def verify_early_access(body: VerifyRequest, db: AsyncSession = Depends(ge
     password = body.password.strip()
     p = await db.scalar(select(EarlyAccessPass).where(EarlyAccessPass.email == email))
     ok = verify_password(password, p.password_hash if p else _DUMMY_HASH)
+    if not ok:
+        # Generated passwords are upper-case groups like K7QM-4XPA-9RTD.
+        # People often retype them in lower case or without the dashes
+        # (phones lower-case by default), so accept that form as well.
+        alt = _as_generated_password(password)
+        if alt is not None and alt != password:
+            # Checked against the dummy hash for unknown emails too, so the
+            # response time doesn't reveal who has a pass.
+            ok = verify_password(alt, p.password_hash if p else _DUMMY_HASH)
     if not ok or p is None or p.revoked_at is not None:
         raise HTTPException(status_code=401, detail="Incorrect email or password")
     p.last_used_at = _now()

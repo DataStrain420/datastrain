@@ -90,12 +90,11 @@ const browseEffects = [
   { label: "Euphoric", icon: "\u{1F929}" },
   { label: "Creative", icon: "\u{1F3A8}" },
   { label: "Sleepy", icon: "\u{1F4A4}" },
-  { label: "Uplifted", icon: "\u{1F64C}" },
   { label: "Focused", icon: "\u{1F3AF}" },
   { label: "Happy", icon: "\u{1F60A}" },
   { label: "Hungry", icon: "\u{1F354}" },
   { label: "Energetic", icon: "\u{26A1}" },
-  { label: "Calm", icon: "\u{1F9D8}" },
+  { label: "Couch-Locked", icon: "\u{1F6CB}\u{FE0F}" },
 ];
 
 /* ── Stat rounding helper ─────────────────────────────────────────────────── */
@@ -330,10 +329,9 @@ export default function Home() {
               { label: "Relaxed", href: "/strains?effect=Relaxed", icon: "\u{1F60C}" },
               { label: "Euphoric", href: "/strains?effect=Euphoric", icon: "\u{1F929}" },
               { label: "Sleepy", href: "/strains?effect=Sleepy", icon: "\u{1F4A4}" },
-              { label: "Uplifted", href: "/strains?effect=Uplifted", icon: "\u{1F31E}" },
               { label: "Creative", href: "/strains?effect=Creative", icon: "\u{1F3A8}" },
               { label: "Focused", href: "/strains?effect=Focused", icon: "\u{1F3AF}" },
-              { label: "Calm", href: "/strains?effect=Calm", icon: "\u{1F9D8}" },
+              { label: "Couch-Locked", href: "/strains?effect=Couch-Locked", icon: "\u{1F6CB}\u{FE0F}" },
               { label: "Energetic", href: "/strains?effect=Energetic", icon: "\u{26A1}" },
               { label: "Happy", href: "/strains?effect=Happy", icon: "\u{1F604}" },
               { label: "Hungry", href: "/strains?effect=Hungry", icon: "\u{1F37D}\u{FE0F}" },

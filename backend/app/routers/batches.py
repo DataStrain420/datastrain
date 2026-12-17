@@ -16,6 +16,7 @@ from app.schemas.batches import (
     BatchUpdate,
 )
 from app.schemas.terpenes import BatchTerpeneResponse
+from app.services.filters import parse_approved_filter
 from app.services.slugs import strain_slug_map
 
 router = APIRouter(prefix="/batches", tags=["batches"])
@@ -54,7 +55,7 @@ def _batch_to_response(batch: Batch) -> BatchResponse:
 async def list_batches(
     strain_id: int | None = None,
     grower_id: int | None = None,
-    approved: bool | None = None,
+    approved: str | None = Query(None, description="true, false, or empty/'all' for every batch"),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
@@ -71,8 +72,9 @@ async def list_batches(
         query = query.where(Batch.strain_id == strain_id)
     if grower_id:
         query = query.where(Batch.grower_id == grower_id)
-    if approved is not None:
-        query = query.where(Batch.approved == approved)
+    approved_flag = parse_approved_filter(approved)
+    if approved_flag is not None:
+        query = query.where(Batch.approved == approved_flag)
     query = query.offset(skip).limit(limit).order_by(Batch.created_at.desc(), Batch.id.desc())
     result = await db.execute(query)
     return [_batch_to_response(b) for b in result.scalars().unique().all()]

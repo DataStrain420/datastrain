@@ -46,7 +46,7 @@ export default function AdminStrainsPage() {
 
   async function load() {
     const [s, g] = await Promise.all([
-      adminFetch<Strain[]>("/strains/?approved="),
+      adminFetch<Strain[]>("/strains/?approved=all&limit=100"),
       adminFetch<Grower[]>("/admin/growers"),
     ]);
     setStrains(s);

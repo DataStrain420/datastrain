@@ -6,6 +6,12 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "dev-secret-key-change-in-production"
     FIREBASE_CREDENTIALS_PATH: str = ""
     GCS_BUCKET_NAME: str = ""
+    # Supabase Storage for uploaded photos (see services/image_service.py).
+    # Both unset = save to the local uploads/ folder (fine for dev; on Railway
+    # that disk is wiped on every deploy). Use the project's service_role key.
+    SUPABASE_URL: str = ""
+    SUPABASE_SERVICE_KEY: str = ""
+    SUPABASE_STORAGE_BUCKET: str = "uploads"
     CORS_ORIGINS: str = "http://localhost:3000"
     # Comma-separated list of Google email addresses that may access the
     # admin API. Empty by default — an empty list means NOBODY is an admin,
@@ -22,7 +28,11 @@ class Settings(BaseSettings):
     RESEND_API_KEY: str = ""
     SIGNUP_NOTIFY_EMAIL: str = ""
     SIGNUP_NOTIFY_FROM: str = "DataStrain <onboarding@resend.dev>"
-    # Public site address, used for links in sign-up pings.
+    # Sender for emails to patients (password reset). Empty = use
+    # SIGNUP_NOTIFY_FROM. Resend only delivers to other people once the
+    # sender's domain is verified in Resend.
+    EMAIL_FROM: str = ""
+    # Public site address, used for links in sign-up pings and reset emails.
     SITE_URL: str = "https://www.datastrain.co.uk"
 
     @property

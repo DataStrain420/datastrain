@@ -36,6 +36,13 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Password reset links from email open here, often on a device that
+  // hasn't been past the gate. The one-time token in the link is the check,
+  // and a redirect through /preview-login would drop it.
+  if (pathname === "/reset-password") {
+    return NextResponse.next();
+  }
+
   // Allow the preview login page itself
   if (request.nextUrl.pathname === "/preview-login") {
     return NextResponse.next();

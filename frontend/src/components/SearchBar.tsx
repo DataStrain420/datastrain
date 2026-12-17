@@ -131,7 +131,8 @@ export default function SearchBar({
       )
         .then((data) => {
           setResults(data.results);
-          setOpen(data.results.length > 0);
+          // Open even with no results so the "No results" line shows.
+          setOpen(true);
           setActiveIdx(-1);
         })
         .catch(() => {
@@ -184,16 +185,43 @@ export default function SearchBar({
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
+    // Enter pressed before the debounced search has come back: search now
+    // and open the top match, so typing a name and hitting Enter just works.
+    if (e.key === "Enter" && (!open || loading) && query.trim().length >= 2) {
+      e.preventDefault();
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      apiFetch<{ query: string; results: SearchResult[] }>(
+        `/search/?q=${encodeURIComponent(query.trim())}&limit=10`
+      )
+        .then((data) => {
+          const order = ["strain", "grower", "condition", "effect", "terpene"];
+          const top = [...data.results].sort(
+            (x, y) => order.indexOf(x.type) - order.indexOf(y.type)
+          )[0];
+          if (top) {
+            navigate(top);
+          } else {
+            setResults([]);
+            setOpen(true);
+          }
+        })
+        .catch(() => {})
+        .finally(() => setLoading(false));
+      return;
+    }
     if (!open) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActiveIdx((prev) => Math.min(prev + 1, results.length - 1));
+      setActiveIdx((prev) => Math.min(prev + 1, flatResults.length - 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActiveIdx((prev) => Math.max(prev - 1, 0));
-    } else if (e.key === "Enter" && activeIdx >= 0) {
+    } else if (e.key === "Enter" && flatResults.length > 0) {
+      // Enter opens the highlighted result, or the top one if none is
+      // highlighted. The index is into flatResults (the order shown), not
+      // the API's order.
       e.preventDefault();
-      navigate(results[activeIdx]);
+      navigate(flatResults[activeIdx >= 0 ? activeIdx : 0]);
     } else if (e.key === "Escape") {
       setOpen(false);
       setShowChips(false);
@@ -242,7 +270,7 @@ export default function SearchBar({
               className="flex h-10 w-10 items-center justify-center rounded-lg transition hover:opacity-80"
               style={{ backgroundColor: brand.primary }}
               onClick={() => {
-                if (activeIdx >= 0) navigate(flatResults[activeIdx]);
+                if (flatResults.length > 0) navigate(flatResults[activeIdx >= 0 ? activeIdx : 0]);
               }}
             >
               {loading ? (

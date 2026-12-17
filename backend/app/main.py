@@ -29,6 +29,16 @@ async def lifespan(app: FastAPI):
                 await conn.run_sync(Base.metadata.create_all)
         except Exception:
             logger.exception("Startup create_all failed; continuing without it")
+    # One-off (idempotent) rewrite of older review words, e.g. "Chill" ->
+    # "Relaxed", so the strain filters find every review.
+    try:
+        from app.database import async_session
+        from app.services.vocab import normalize_review_words
+
+        async with async_session() as db:
+            await normalize_review_words(db)
+    except Exception:
+        logger.exception("Startup word normalization failed; continuing without it")
     yield
 
 

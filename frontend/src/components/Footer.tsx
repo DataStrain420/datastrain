@@ -8,7 +8,7 @@ const quickLinks = [
   { label: "Home", href: "/" },
   { label: "Strains", href: "/strains" },
   { label: "Growers", href: "/growers" },
-  { label: "Conditions", href: "/conditions" },
+  { label: "Conditions", href: "/strains" },
 ];
 
 const resources = [

@@ -67,7 +67,12 @@ export default function ReviewStepTwo({ reviewId, strainName, onDone }: ReviewSt
     if (thc) body.thc_content = parseFloat(thc);
     if (cbd) body.cbd_content = parseFloat(cbd);
     if (method) body.consumption_method = method;
-    if (selectedEffects.length > 0) body.effects = selectedEffects;
+    if (selectedEffects.length > 0) {
+      // Save the display word ("Couch-Locked"), the same one the filters use.
+      body.effects = selectedEffects.map(
+        (id) => EFFECTS.find((e) => e.id === id)?.label ?? id
+      );
+    }
     body.conditions_public = conditionsPublic;
     if (efficacy > 0) body.condition_efficacy_rating = efficacy;
     if (hoursNum !== null) body.effect_duration_hours = hoursNum;

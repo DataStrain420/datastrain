@@ -100,9 +100,18 @@ function LoginPageInner() {
           </div>
 
           <div>
-            <label className="mb-1 block text-sm" style={{ color: brand.textMuted }}>
-              Password
-            </label>
+            <div className="mb-1 flex items-baseline justify-between">
+              <label className="block text-sm" style={{ color: brand.textMuted }}>
+                Password
+              </label>
+              <Link
+                href="/forgot-password"
+                className="text-sm font-medium hover:underline"
+                style={{ color: brand.primary }}
+              >
+                Forgot password?
+              </Link>
+            </div>
             <input
               type="password"
               value={password}

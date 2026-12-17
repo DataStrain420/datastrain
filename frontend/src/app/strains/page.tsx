@@ -27,6 +27,12 @@ const CONDITION_ICONS: Record<string, string> = {
   Migraines: "\u{1F915}",
   Nausea: "\u{1F922}",
   ADHD: "\u{26A1}",
+  "Muscle Spasms": "\u{1F4AA}",
+  "Appetite Loss": "\u{1F37D}\u{FE0F}",
+  Inflammation: "\u{1F534}",
+  Epilepsy: "\u{26A1}",
+  Arthritis: "\u{1F9B4}",
+  Fibromyalgia: "\u{1FA7A}",
 };
 
 const EFFECT_ICONS: Record<string, string> = {
@@ -35,9 +41,10 @@ const EFFECT_ICONS: Record<string, string> = {
   Creative: "\u{1F3A8}",
   Sleepy: "\u{1F4A4}",
   Focused: "\u{1F3AF}",
-  Calm: "\u{1F9D8}",
   Happy: "\u{1F60A}",
   Energetic: "\u{26A1}",
+  Hungry: "\u{1F37D}\u{FE0F}",
+  "Couch-Locked": "\u{1F6CB}\u{FE0F}",
 };
 
 const TYPE_COLORS: Record<string, string> = {
@@ -246,6 +253,12 @@ const conditionFilters = [
   { label: "Migraines", icon: "\u{1F915}" },
   { label: "Nausea", icon: "\u{1F922}" },
   { label: "ADHD", icon: "\u{26A1}" },
+  { label: "Muscle Spasms", icon: "\u{1F4AA}" },
+  { label: "Appetite Loss", icon: "\u{1F37D}\u{FE0F}" },
+  { label: "Inflammation", icon: "\u{1F534}" },
+  { label: "Epilepsy", icon: "\u{26A1}" },
+  { label: "Arthritis", icon: "\u{1F9B4}" },
+  { label: "Fibromyalgia", icon: "\u{1FA7A}" },
 ];
 
 const effectFilters = [
@@ -254,9 +267,10 @@ const effectFilters = [
   { label: "Creative", icon: "\u{1F3A8}" },
   { label: "Sleepy", icon: "\u{1F4A4}" },
   { label: "Focused", icon: "\u{1F3AF}" },
-  { label: "Calm", icon: "\u{1F9D8}" },
   { label: "Happy", icon: "\u{1F60A}" },
   { label: "Energetic", icon: "\u{26A1}" },
+  { label: "Hungry", icon: "\u{1F37D}\u{FE0F}" },
+  { label: "Couch-Locked", icon: "\u{1F6CB}\u{FE0F}" },
 ];
 
 /** THC potency buckets. Single-select — each one maps to a (min, max) range
