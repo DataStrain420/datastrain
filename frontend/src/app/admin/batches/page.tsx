@@ -68,8 +68,8 @@ export default function AdminBatchesPage() {
 
   async function load() {
     const [b, s, g, t] = await Promise.all([
-      adminFetch<Batch[]>("/batches/?approved="),
-      adminFetch<Strain[]>("/strains/?approved=true"),
+      adminFetch<Batch[]>("/batches/?approved=all&limit=100"),
+      adminFetch<Strain[]>("/strains/?approved=true&limit=100"),
       adminFetch<Grower[]>("/admin/growers"),
       adminFetch<Terpene[]>("/admin/terpenes"),
     ]);
