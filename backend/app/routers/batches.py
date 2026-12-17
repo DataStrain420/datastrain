@@ -16,6 +16,7 @@ from app.schemas.batches import (
     BatchUpdate,
 )
 from app.schemas.terpenes import BatchTerpeneResponse
+from app.services.slugs import strain_slug_map
 
 router = APIRouter(prefix="/batches", tags=["batches"])
 
@@ -757,6 +758,7 @@ async def _build_cards(batch_ids: list[int], db: AsyncSession) -> list[BatchCard
             prev_stats[pid] = (pnum, float(pavg) if pavg is not None else None, int(pcount or 0))
 
     ctx = _RankContext(db)
+    slugs = await strain_slug_map(db)
     cards: list[BatchCardResponse] = []
     for bid in batch_ids:
         batch = batches.get(bid)
@@ -778,6 +780,7 @@ async def _build_cards(batch_ids: list[int], db: AsyncSession) -> list[BatchCard
             id=batch.id,
             strain_id=batch.strain.id if batch.strain else None,
             strain_name=batch.strain.name if batch.strain else "",
+            strain_slug=slugs.get(batch.strain.id) if batch.strain else None,
             strain_aliases=batch.strain.aliases if batch.strain else None,
             strain_type=batch.strain.strain_type if batch.strain else "",
             grower_id=batch.grower.id if batch.grower else None,

@@ -20,6 +20,8 @@ from app.models import (
     Terpene,
 )
 
+from app.services.slugs import strain_slug_map
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/search", tags=["search"])
@@ -30,6 +32,7 @@ class SearchResultItem(BaseModel):
     id: int | None = None
     name: str
     detail: str | None = None
+    slug: str | None = None  # strains only: readable URL segment
 
 
 class SearchResponse(BaseModel):
@@ -97,6 +100,7 @@ async def search(
             .limit(limit)
         )
         strain_rows = await db.execute(stmt)
+        slugs = await strain_slug_map(db)
         for s in strain_rows.scalars().all():
             detail_parts = [s.strain_type]
             if s.aliases:
@@ -106,6 +110,7 @@ async def search(
                     type="strain",
                     id=s.id,
                     name=s.name,
+                    slug=slugs.get(s.id),
                     detail=" · ".join(detail_parts),
                 )
             )

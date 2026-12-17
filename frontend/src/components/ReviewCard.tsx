@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { strainHref } from "@/lib/strain-url";
 import { brand } from "@/lib/brand";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -27,6 +28,7 @@ interface ReviewCardProps {
   communityStatus?: string | null;
   strainName: string;
   strainId?: number;
+  strainSlug?: string | null;
   batchNumber: string;
   batchId?: number;
   growerName: string;
@@ -212,6 +214,7 @@ export default function ReviewCard({
   communityStatus,
   strainName,
   strainId,
+  strainSlug,
   batchNumber,
   batchId,
   growerName,
@@ -425,7 +428,7 @@ export default function ReviewCard({
               and clickable through to the strain page when we have an id. */}
           {strainId ? (
             <Link
-              href={`/strain/${strainId}`}
+              href={strainHref(strainId, strainSlug)}
               className="block h-14 w-14 shrink-0 overflow-hidden rounded-lg transition hover:brightness-110"
               style={{ border: `1px solid ${brand.textMuted}22` }}
               onClick={(e) => e.stopPropagation()}
@@ -445,7 +448,7 @@ export default function ReviewCard({
             {/* Strain name */}
             {strainId ? (
               <Link
-                href={`/strain/${strainId}`}
+                href={strainHref(strainId, strainSlug)}
                 className="block truncate text-base font-bold text-white transition hover:underline"
                 onClick={(e) => e.stopPropagation()}
               >

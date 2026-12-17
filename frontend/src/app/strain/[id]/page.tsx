@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import { strainHref } from "@/lib/strain-url";
 import Navbar, { PublicNavActions } from "@/components/Navbar";
 import StrainCard, { CardData } from "@/components/StrainCard";
 import ReviewCard from "@/components/ReviewCard";
@@ -24,6 +25,7 @@ const LEFT_COLUMN_MAX = 360; // matches the strain card's natural width, so
 interface Strain {
   id: number;
   name: string;
+  slug?: string | null;
   aliases: string | null;
   genetics: string | null;
   strain_type: string;
@@ -330,7 +332,9 @@ function RankStatsPanel({
 /* ── Page ───────────────────────────────────────────────────────────────────── */
 
 export default function StrainDetailPage() {
-  const { id } = useParams();
+  // The URL segment is a readable slug (/strain/amnesia-haze) or, for old
+  // links, the numeric id (/strain/18). Both resolve through /strains/{ref}.
+  const { id: ref } = useParams<{ id: string }>();
   const { user } = useAuth();
   const [strain, setStrain] = useState<Strain | null>(null);
   const [stats, setStats] = useState<StrainStats | null>(null);
@@ -346,15 +350,25 @@ export default function StrainDetailPage() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const similarScrollRef = useRef<HTMLDivElement>(null);
   const reviewsTopRef = useRef<HTMLDivElement>(null);
+  const loadedStrainRef = useRef<Strain | null>(null);
 
   useEffect(() => {
+    // Rewriting /strain/18 to /strain/amnesia-haze changes the route param;
+    // don't refetch the strain we already have.
+    const loaded = loadedStrainRef.current;
+    if (loaded && (ref === loaded.slug || ref === String(loaded.id))) return;
+
     async function load() {
       try {
         // Phase 1 — block the loading screen on the minimum needed to render
         // the hero card. Strain + stats + the batch list go in parallel; the
         // per-batch cards then fetch in parallel too instead of sequentially.
+        // An id lets the other requests start straight away; a slug has to
+        // be resolved to the id first.
+        const strainReq = apiFetch<Strain>(`/strains/${encodeURIComponent(ref)}`);
+        const id = /^\d+$/.test(ref) ? Number(ref) : (await strainReq).id;
         const [s, st, batches] = await Promise.all([
-          apiFetch<Strain>(`/strains/${id}`),
+          strainReq,
           apiFetch<StrainStats>(`/strains/${id}/stats`),
           // Post-moderation: patient-submitted batches go live immediately
           // with an "Unverified" badge — so include unapproved batches in
@@ -362,8 +376,13 @@ export default function StrainDetailPage() {
           // via approvedById lookup below.
           apiFetch<{ id: number; approved: boolean }[]>(`/batches/?strain_id=${id}`),
         ]);
+        loadedStrainRef.current = s;
         setStrain(s);
         setStats(st);
+        if (s.slug && ref !== s.slug) {
+          const { search, hash } = window.location;
+          window.history.replaceState(null, "", `/strain/${s.slug}${search}${hash}`);
+        }
 
         const approvedById: Record<number, boolean> = {};
         for (const b of batches) approvedById[b.id] = b.approved;
@@ -411,7 +430,7 @@ export default function StrainDetailPage() {
       }
     }
     load();
-  }, [id]);
+  }, [ref]);
 
   // Reset to page 1 whenever the underlying reviews list changes (eg. on a
   // route change between strains while the component is still mounted).
@@ -512,7 +531,7 @@ export default function StrainDetailPage() {
                   </h1>
                   <p className="mt-1 text-sm" style={{ color: C.textMuted }}>
                     <Link
-                      href={`/strain/${strain.id}`}
+                      href={strainHref(strain.id, strain.slug)}
                       className="font-semibold transition hover:underline"
                       style={{ color: C.primary }}
                     >
@@ -874,6 +893,7 @@ export default function StrainDetailPage() {
                       communityStatus={r.community_status}
                       strainName={r.strain_name || strain.name}
                       strainId={strain.id}
+                      strainSlug={strain.slug}
                       batchNumber={r.batch_number || ""}
                       batchId={r.batch_id}
                       growerName={r.grower_name || strain.grower_name || ""}
