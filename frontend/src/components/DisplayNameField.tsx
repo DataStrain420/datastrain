@@ -24,6 +24,10 @@ function tidy(name: string): string {
   return name.trim().replace(/\s+/g, " ");
 }
 
+// Same rule as the backend (users.py _USERNAME_RE), checked before the
+// "are you sure" box so people aren't asked to confirm a name that can't work.
+const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9 _.\-]*$/;
+
 /**
  * "Display name" field for the Edit Profile forms. Saves on its own (via
  * PUT /users/me/username) because a name change is limited to once every
@@ -47,6 +51,23 @@ export default function DisplayNameField<P extends NameProfile>({
   async function handleChange() {
     const name = tidy(newName);
     if (name === profile.username) return;
+    if (!NAME_RE.test(name)) {
+      setError("Use letters, numbers, spaces, dots, dashes or underscores, starting with a letter or number.");
+      return;
+    }
+    // Is it free? Ask before confirming, so a taken name doesn't cost a
+    // confirmation (the server still checks again when saving).
+    try {
+      const taken = await apiFetch<{ available: boolean }>(
+        `/users/username-available?name=${encodeURIComponent(name)}`
+      );
+      if (!taken.available) {
+        setError("That name is already taken.");
+        return;
+      }
+    } catch {
+      // Older backend without the check: carry on, the save still checks.
+    }
     const limitNote = profile.is_admin
       ? ""
       : "\n\nYou can only change your name once every 30 days.";

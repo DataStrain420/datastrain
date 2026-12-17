@@ -2,7 +2,7 @@ import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -306,6 +306,21 @@ async def update_me(
     await db.flush()
     await db.refresh(current_user)
     return await _me_response(current_user, db)
+
+
+@router.get("/username-available")
+async def username_available(
+    name: str = Query(..., max_length=60),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Signed-in check used by the Edit Profile name field before it asks
+    "are you sure", so a taken name doesn't cost a confirmation."""
+    wanted = " ".join(name.split()).lower()
+    taken = await db.scalar(
+        select(User.id).where(func.lower(User.username) == wanted, User.id != current_user.id)
+    )
+    return {"available": taken is None}
 
 
 @router.put("/me/username", response_model=UserResponse)
