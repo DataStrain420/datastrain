@@ -1,5 +1,9 @@
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
-from sqlalchemy import select
+import hashlib
+import secrets
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import (
@@ -13,9 +17,11 @@ from app.config import settings
 from app.database import get_db
 import json
 
-from app.models import Batch, Review, ReviewStatus, User, UserFollow
+from app.models import Batch, PasswordResetToken, Review, ReviewStatus, User, UserFollow
 from app.schemas.users import (
     EmblemResponse,
+    ForgotPasswordRequest,
+    ResetPasswordRequest,
     ReviewSummary,
     TokenResponse,
     UserCreate,
@@ -24,6 +30,7 @@ from app.schemas.users import (
     UserResponse,
     UserUpdate,
 )
+from app.services.email import send_password_reset_email
 from app.services.emblems import get_all_emblems_with_status
 from app.services.ranks import get_progression, maybe_promote
 
@@ -74,6 +81,102 @@ async def login(data: UserLogin, db: AsyncSession = Depends(get_db)):
         access_token=token,
         user=resp,
     )
+
+
+# ─── Forgotten password ──────────────────────────────────────────────────────
+
+RESET_TOKEN_MINUTES = 60
+RESET_MAX_PER_HOUR = 3
+RESET_REQUESTED_MESSAGE = (
+    "If an account uses that email, we've sent a link to reset its password. "
+    "Check your inbox (and spam folder)."
+)
+
+
+def _hash_reset_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _utcnow() -> datetime:
+    # DateTime columns are naive UTC throughout the schema.
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+@router.post("/forgot-password")
+async def forgot_password(
+    data: ForgotPasswordRequest,
+    background: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+):
+    """Email a one-time reset link. Always answers the same way, so the
+    form can't be used to find out which emails have accounts."""
+    email = data.email.strip()
+    result = await db.execute(select(User).where(func.lower(User.email) == email.lower()))
+    user = result.scalar_one_or_none()
+    if user is None or not user.is_active:
+        return {"detail": RESET_REQUESTED_MESSAGE}
+
+    now = _utcnow()
+    recent = await db.scalar(
+        select(func.count(PasswordResetToken.id)).where(
+            PasswordResetToken.user_id == user.id,
+            PasswordResetToken.created_at >= now - timedelta(hours=1),
+        )
+    )
+    if (recent or 0) >= RESET_MAX_PER_HOUR:
+        return {"detail": RESET_REQUESTED_MESSAGE}
+
+    token = secrets.token_urlsafe(32)
+    db.add(
+        PasswordResetToken(
+            user_id=user.id,
+            token_hash=_hash_reset_token(token),
+            expires_at=now + timedelta(minutes=RESET_TOKEN_MINUTES),
+            created_at=now,
+        )
+    )
+    await db.flush()
+
+    reset_url = settings.SITE_URL.rstrip("/") + "/reset-password?token=" + token
+    # Sent after the response, so a known email doesn't answer slower.
+    background.add_task(
+        send_password_reset_email, user.email, user.username, reset_url, RESET_TOKEN_MINUTES
+    )
+    return {"detail": RESET_REQUESTED_MESSAGE}
+
+
+@router.post("/reset-password")
+async def reset_password(data: ResetPasswordRequest, db: AsyncSession = Depends(get_db)):
+    """Set a new password with a token from a reset email. The token works
+    once; using it also cancels any other outstanding links for the account."""
+    now = _utcnow()
+    result = await db.execute(
+        select(PasswordResetToken).where(
+            PasswordResetToken.token_hash == _hash_reset_token(data.token)
+        )
+    )
+    reset = result.scalar_one_or_none()
+    if reset is None or reset.used_at is not None or reset.expires_at < now:
+        raise HTTPException(
+            status_code=400,
+            detail="This reset link is invalid or has expired. Please request a new one.",
+        )
+
+    user = await db.get(User, reset.user_id)
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=400,
+            detail="This reset link is invalid or has expired. Please request a new one.",
+        )
+
+    user.password_hash = hash_password(data.password)
+    await db.execute(
+        update(PasswordResetToken)
+        .where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None))
+        .values(used_at=now)
+    )
+    await db.flush()
+    return {"detail": "Your password has been changed. You can now sign in."}
 
 
 @router.get("/me", response_model=UserResponse)

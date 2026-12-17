@@ -22,7 +22,11 @@ class Settings(BaseSettings):
     RESEND_API_KEY: str = ""
     SIGNUP_NOTIFY_EMAIL: str = ""
     SIGNUP_NOTIFY_FROM: str = "DataStrain <onboarding@resend.dev>"
-    # Public site address, used for links in sign-up pings.
+    # Sender for emails to patients (password reset). Empty = use
+    # SIGNUP_NOTIFY_FROM. Resend only delivers to other people once the
+    # sender's domain is verified in Resend.
+    EMAIL_FROM: str = ""
+    # Public site address, used for links in sign-up pings and reset emails.
     SITE_URL: str = "https://www.datastrain.co.uk"
 
     @property
