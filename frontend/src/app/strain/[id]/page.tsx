@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import Navbar, { PublicNavActions } from "@/components/Navbar";
@@ -175,8 +175,10 @@ function RankStatsPanel({
   avgRating,
   recentRank,
   showRank,
+  writeHref,
 }: {
   showRank: boolean;
+  writeHref: string;
   rank: number;
   totalStrains: number;
   reviewCount: number;
@@ -217,11 +219,11 @@ function RankStatsPanel({
 
   return (
     <div
-      className="w-full max-w-[220px] shrink-0 rounded-2xl p-4"
+      className="w-full shrink-0 rounded-2xl p-5 sm:w-64"
       style={{
         backgroundColor: C.bgDeep,
-        border: `1px solid ${C.textMuted}22`,
-        boxShadow: `inset 0 0 0 1px ${accent}18`,
+        border: `1px solid ${C.primary}44`,
+        boxShadow: `0 0 0 1px ${C.primary}14, 0 8px 24px -12px ${C.primary}55`,
       }}
     >
       {/* Rank hex + rank line — hidden when the strain card sits beside
@@ -285,21 +287,26 @@ function RankStatsPanel({
       </>
       )}
 
-      {/* Rating */}
+      {/* Rating — the patient verdict, so it gets the biggest type in the
+          header plus direct routes to read or write reviews. */}
+      <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: C.textMuted }}>
+        Patient rating
+      </p>
       {avgRating !== null ? (
-        <div>
+        <div className="mt-1">
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-extrabold" style={{ color: C.primary }}>
+            <span className="text-5xl font-extrabold leading-none" style={{ color: C.primary }}>
               {avgRating.toFixed(1)}
             </span>
-            <span className="text-[10px] uppercase tracking-wider" style={{ color: C.textMuted }}>
+            <span className="text-sm" style={{ color: C.textMuted }}>
               / 5
             </span>
           </div>
-          <div className="mt-1 flex items-center gap-0.5 text-sm">
+          <div className="mt-2 flex items-center gap-0.5 text-xl leading-none" aria-label={`${avgRating.toFixed(1)} out of 5 stars`}>
             {stars!.map((s, i) => (
               <span
                 key={i}
+                aria-hidden
                 style={{
                   color: s === "empty" ? `${C.textMuted}44` : C.primary,
                 }}
@@ -308,26 +315,41 @@ function RankStatsPanel({
               </span>
             ))}
           </div>
-          <p className="mt-1 text-xs" style={{ color: C.textMuted }}>
-            {reviewCount.toLocaleString()} {reviewCount === 1 ? "review" : "reviews"}
-          </p>
-          {!showRank && (
-            <span
-              className="mt-2 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold"
-              style={{ backgroundColor: `${accent}22`, color: accent }}
-            >
-              Top {percentile}% of {totalStrains.toLocaleString()} strains
-            </span>
+          <a
+            href="#reviews"
+            className="mt-2 inline-block text-sm font-semibold text-white underline decoration-1 underline-offset-4 transition hover:opacity-80"
+            style={{ textDecorationColor: `${C.textMuted}66` }}
+          >
+            {reviewCount.toLocaleString()} patient {reviewCount === 1 ? "review" : "reviews"}
+          </a>
+          {/* Only a badge worth showing: top half of the catalogue. */}
+          {!showRank && percentile <= 50 && (
+            <p className="mt-2">
+              <span
+                className="inline-block rounded-full px-2 py-0.5 text-[10px] font-bold"
+                style={{ backgroundColor: `${accent}22`, color: accent }}
+              >
+                Top {percentile}% of {totalStrains.toLocaleString()} strains
+              </span>
+            </p>
           )}
         </div>
       ) : (
-        <div>
-          <p className="text-sm font-semibold text-white">Not yet rated</p>
+        <div className="mt-1">
+          <p className="text-lg font-semibold text-white">Not yet rated</p>
           <p className="mt-0.5 text-xs" style={{ color: C.textMuted }}>
             Be the first to review
           </p>
         </div>
       )}
+
+      <Link
+        href={writeHref}
+        className="mt-4 flex w-full items-center justify-center rounded-lg px-3 py-2 text-sm font-semibold transition hover:opacity-90"
+        style={{ backgroundColor: C.primary, color: C.bgDeep }}
+      >
+        Write a review
+      </Link>
 
       {/* Trend */}
       {trend && (
@@ -580,73 +602,60 @@ export default function StrainDetailPage() {
               </p>
             )}
 
-            {/* Provenance + chemotype + first-listed chips.
-                MedBud pattern — surface the "who / where / when / what
-                type of medication" facts right at the top of the page
-                instead of burying them in a sidebar. */}
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-              {card?.tested_date && (
-                <span
-                  className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium"
-                  style={{ backgroundColor: C.bgDeep, color: C.textMuted, border: `1px solid ${C.textMuted}22` }}
-                  title={`Tested ${new Date(card.tested_date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`}
-                >
-                  <span aria-hidden>{"\u{1F5D3}\u{FE0F}"}</span>
-                  Tested {new Date(card.tested_date).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}
-                </span>
-              )}
-              {strain.genetics && (
-                <span
-                  className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium"
-                  style={{ backgroundColor: C.bgDeep, color: C.textMuted, border: `1px solid ${C.textMuted}22` }}
-                  title="Genetics (parent strains)"
-                >
-                  <span aria-hidden>{"\u{1F9EC}"}</span>
-                  {strain.genetics}
-                </span>
-              )}
-              {strain.grower_country && (
-                <span
-                  className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium"
-                  style={{ backgroundColor: C.bgDeep, color: C.textMuted, border: `1px solid ${C.textMuted}22` }}
-                  title={`Produced in ${strain.grower_country}`}
-                >
-                  <span aria-hidden>{countryFlag(strain.grower_country)}</span>
-                  Produced in {strain.grower_country}
-                </span>
-              )}
-              {strain.grower_verified && (
-                <span
-                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-semibold"
-                  style={{ backgroundColor: `${C.primary}18`, color: C.primary, border: `1px solid ${C.primary}55` }}
-                  title="Verified grower"
-                >
-                  {"\u{2705}"} Verified grower
-                </span>
-              )}
-              {(() => {
-                const ct = chemotype(stats?.avg_thc, stats?.avg_cbd);
-                if (!ct) return null;
-                return (
-                  <span
-                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-semibold"
-                    style={{ backgroundColor: `${C.secondary}18`, color: C.secondary, border: `1px solid ${C.secondary}55` }}
-                    title={ct.hint}
-                  >
-                    {"\u{1F9EA}"} {ct.label}
-                  </span>
-                );
-              })()}
-              {strain.created_at && (
-                <span
-                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1"
-                  style={{ backgroundColor: C.bgDeep, color: C.textMuted, border: `1px solid ${C.textMuted}22` }}
-                  title={`First listed on DataStrain ${new Date(strain.created_at).toLocaleDateString("en-GB")}`}
-                >
-                  {"\u{1F5D3}\u{FE0F}"} Listed {formatFirstListed(strain.created_at)}
-                </span>
-              )}
-            </div>
+            {/* Batch facts — a plain label / value list rather than chips,
+                so the facts read like a spec sheet. Only facts the card
+                beside this header doesn't already show. */}
+            {(() => {
+              const ct = chemotype(stats?.avg_thc, stats?.avg_cbd);
+              const facts: { label: string; value: ReactNode; title?: string }[] = [];
+              if (card?.tested_date) {
+                facts.push({
+                  label: "Lab tested",
+                  value: new Date(card.tested_date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
+                });
+              }
+              if (strain.genetics) facts.push({ label: "Genetics", value: strain.genetics });
+              if (strain.grower_country) {
+                facts.push({
+                  label: "Produced in",
+                  value: (
+                    <>
+                      <span aria-hidden className="mr-1.5">{countryFlag(strain.grower_country)}</span>
+                      {strain.grower_country}
+                    </>
+                  ),
+                });
+              }
+              if (strain.grower_verified) {
+                facts.push({
+                  label: "Grower",
+                  value: <span style={{ color: C.primary }}>{"\u2713"} Verified</span>,
+                  title: "DataStrain has verified this grower",
+                });
+              }
+              if (ct) facts.push({ label: "Chemotype", value: ct.hint.replace(" chemotype", ""), title: ct.hint });
+              if (strain.created_at) {
+                facts.push({ label: "On DataStrain since", value: formatFirstListed(strain.created_at) });
+              }
+              if (facts.length === 0) return null;
+              return (
+                <dl className="mt-2 max-w-md">
+                  {facts.map((f) => (
+                    <div
+                      key={f.label}
+                      className="flex items-baseline justify-between gap-4 border-b py-2 text-sm"
+                      style={{ borderColor: `${C.textMuted}1f` }}
+                      title={f.title}
+                    >
+                      <dt className="shrink-0 text-xs" style={{ color: C.textMuted }}>
+                        {f.label}
+                      </dt>
+                      <dd className="min-w-0 text-right font-medium text-white">{f.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              );
+            })()}
 
             {/* Share row — one-tap out to common places patients share links.
                 Kept as icon-only pill row so it doesn't dominate the header. */}
@@ -672,6 +681,7 @@ export default function StrainDetailPage() {
                   avgRating={avg}
                   recentRank={card?.recent_rank ?? null}
                   showRank={!card}
+                  writeHref={user ? "/portal/review/new" : "/login"}
                 />
               );
             })()}
