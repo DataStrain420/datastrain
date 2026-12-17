@@ -210,7 +210,14 @@ function ThcCbdPill({ thc, cbd }: { thc: number; cbd: number }) {
   );
 }
 
-export default function StrainCard({ card }: { card: CardData }) {
+export default function StrainCard({
+  card,
+  bothSides = false,
+}: {
+  card: CardData;
+  /** Render front and back side by side (no flip). Used on the strain page. */
+  bothSides?: boolean;
+}) {
   const [flipped, setFlipped] = useState(false);
   const [imgError, setImgError] = useState(false);
   const typeLbl = typeLabel(card.strain_type);
@@ -312,6 +319,590 @@ export default function StrainCard({ card }: { card: CardData }) {
   }
 
 
+  const frontFace = (
+    <div
+      className={clsx(
+        "absolute inset-0 flex flex-col overflow-hidden rounded-2xl [backface-visibility:hidden]",
+        tier === "legendary" && "card-holographic-gold",
+        tier === "rare" && "card-holographic",
+        tier === "legendary" && "card-glow-pulse",
+        // backface-visibility only affects painting, not hit-testing —
+        // browsers vary on whether the hidden face still swallows
+        // clicks. Explicitly turn pointer events off on whichever
+        // face isn't currently facing the viewer.
+        flipped && "pointer-events-none",
+      )}
+      style={{
+        backgroundColor: C.bgCard,
+        ...cardBorderStyles,
+      }}
+    >
+      {/* ── Header: strain info left, rank right ─────────────────── */}
+      <div className="flex items-start justify-between px-5 pt-4 pb-2">
+        <div className="min-w-0 flex-1 pr-2">
+          {card.strain_id ? (
+            <Link
+              href={strainHref(card.strain_id, card.strain_slug)}
+              onClick={(e) => e.stopPropagation()}
+              className="block truncate text-lg font-extrabold leading-tight tracking-tight transition hover:underline"
+              style={{ color: C.primary }}
+            >
+              {card.strain_name}
+            </Link>
+          ) : (
+            <h3 className="truncate text-lg font-extrabold leading-tight tracking-tight" style={{ color: C.primary }}>
+              {card.strain_name}
+            </h3>
+          )}
+          {card.strain_aliases && (
+            <p
+              className={clsx(
+                "mt-0.5 truncate text-[11px]",
+                isHolo && "font-semibold",
+              )}
+              style={{ color: isHolo ? "rgba(0,0,0,0.65)" : C.textMuted }}
+            >
+              Aka: {card.strain_aliases}
+            </p>
+          )}
+          <p className={clsx("mt-0.5 truncate text-xs", isHolo ? "font-bold" : "font-medium")}>
+            <span style={{ color: isHolo ? "rgba(0,0,0,0.7)" : C.textMuted }}>By</span>{" "}
+            {card.grower_id ? (
+              <Link
+                href={`/grower/${card.grower_id}`}
+                onClick={(e) => e.stopPropagation()}
+                className="transition hover:underline"
+                style={{ color: C.primary }}
+              >
+                {card.grower_name}
+              </Link>
+            ) : (
+              <span style={{ color: C.primary }}>{card.grower_name}</span>
+            )}
+          </p>
+          {/* Batch number + trend pill — batch-first UX. Small, mono,
+              immediately under the byline so patients read "Aurora by
+              Farm Gas, batch E123456 ↑" as one continuous identity.
+              Trend pill only appears when the previous sibling batch
+              has ratings to compare. */}
+          {(() => {
+            const ratings = [
+              card.avg_appearance_rating,
+              card.avg_aroma_rating,
+              card.avg_moisture_rating,
+              card.avg_flavour_rating,
+              card.avg_effect_rating,
+            ].filter((v): v is number => typeof v === "number");
+            const currentAvg = ratings.length === 5 ? ratings.reduce((a, b) => a + b, 0) / 5 : null;
+            const prev = card.previous_avg_rating ?? null;
+            let trend: { icon: string; delta: number; color: string } | null = null;
+            if (currentAvg !== null && prev !== null) {
+              const delta = currentAvg - prev;
+              trend =
+                delta > 0.3
+                  ? { icon: "↑", delta, color: C.primary }
+                  : delta < -0.3
+                    ? { icon: "↓", delta, color: "#f87171" }
+                    : { icon: "→", delta, color: C.textMuted };
+            }
+            return (
+              <p
+                className={clsx(
+                  "mt-1 flex items-center gap-1.5 truncate font-mono text-[10px] uppercase tracking-wider",
+                  isHolo ? "font-bold" : "font-semibold",
+                )}
+                style={{ color: isHolo ? "rgba(0,0,0,0.65)" : C.textMuted }}
+                title="Current batch"
+              >
+                <span className="truncate">Batch {card.batch_number}</span>
+                {trend && (
+                  <span
+                    className="shrink-0 rounded-full px-1.5 py-0.5 leading-none normal-case tracking-normal"
+                    style={{
+                      color: trend.color,
+                      backgroundColor: `${trend.color}18`,
+                      border: `1px solid ${trend.color}55`,
+                    }}
+                    title={`${trend.delta >= 0 ? "+" : ""}${trend.delta.toFixed(1)} vs previous batch`}
+                  >
+                    {trend.icon} {Math.abs(trend.delta).toFixed(1)}
+                  </span>
+                )}
+              </p>
+            );
+          })()}
+        </div>
+        {isRanked ? (
+          <RankHex
+            rank={displayRank}
+            tier={tier}
+            reviewCount={card.strain_review_count ?? card.review_count}
+            strainId={card.strain_id}
+            strainSlug={card.strain_slug}
+          />
+        ) : (
+          // Older batches share their strain's rank slot with the newest
+          // batch — no independent rank of their own. Show a compact
+          // "Older" chip so the header slot doesn't collapse but the
+          // reader isn't told a lie about position.
+          <div className="flex flex-col items-center gap-1 shrink-0">
+            <span
+              className="rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wider"
+              style={{
+                backgroundColor: `${C.textMuted}22`,
+                color: C.textMuted,
+                border: `1px solid ${C.textMuted}33`,
+              }}
+              title="Older batch of this strain — the newer batch holds the strain's rank"
+            >
+              Older batch
+            </span>
+            {card.review_count > 0 && card.strain_id && (
+              <Link
+                href={strainHref(card.strain_id, card.strain_slug, "reviews")}
+                onClick={(e) => e.stopPropagation()}
+                className="text-[10px] font-semibold leading-none transition hover:underline"
+                style={{ color: C.textMuted }}
+              >
+                {card.review_count.toLocaleString()} rating{card.review_count !== 1 ? "s" : ""}
+              </Link>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* ── Photo area — tap the image to open the strain page.
+            stopPropagation prevents the parent card's flip handler
+            from firing. Falls back to /batch/{id} when the batch
+            isn't attached to a strain. */}
+      <Link
+        href={card.strain_id ? strainHref(card.strain_id, card.strain_slug) : `/batch/${card.id}`}
+        onClick={(e) => e.stopPropagation()}
+        aria-label={`Open ${card.strain_name}`}
+        className="relative mx-4 flex h-52 items-center justify-center overflow-hidden rounded-xl transition hover:brightness-110"
+        style={{ backgroundColor: C.bgDeep }}
+      >
+        {card.strain_image_url && !imgError ? (
+          <img
+            src={
+              card.strain_image_url.startsWith("http") || card.strain_image_url.startsWith("/images/")
+                ? card.strain_image_url
+                : `${(process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001/api/v1").replace(/\/api\/v1\/?$/, "")}${card.strain_image_url}`
+            }
+            alt={card.strain_name}
+            className="h-full w-full rounded-xl object-cover"
+            onError={handleImgError}
+          />
+        ) : (
+          <StrainImagePlaceholder
+            name={card.strain_name}
+            type={card.strain_type}
+            className="rounded-xl"
+          />
+        )}
+      </Link>
+
+      {/* ── Attribute row: type + irradiation | THC + CBD ──────────── */}
+      {/* Two-group layout: type/irradiation chips on the left, THC/CBD
+          chips on the right, justified so THC/CBD get room to breathe
+          instead of getting squeezed inside a 4-part segmented pill. */}
+      <div className="px-5 pb-2 pt-2">
+        <div
+          className="flex items-center justify-between gap-2 text-[11px] font-semibold"
+          style={{ color: C.textMuted }}
+        >
+          {/* Left group */}
+          <div className="flex items-center gap-1.5">
+            <span
+              className="inline-flex h-6 items-center gap-1 rounded-full border px-2"
+              style={{ backgroundColor: C.bgDeep, borderColor: `${C.textMuted}33` }}
+            >
+              <StrainTypeIcon type={card.strain_type} size={12} />
+              <span>{typeLbl}</span>
+            </span>
+            {card.irradiated !== undefined && card.irradiated !== null && (
+              <span
+                className="inline-flex h-6 w-6 items-center justify-center rounded-full border text-sm leading-none"
+                style={{
+                  backgroundColor: C.bgDeep,
+                  borderColor: `${C.textMuted}33`,
+                  color: card.irradiated ? "#f59e0b" : C.primary,
+                }}
+                title={card.irradiated ? "Gamma-irradiated for microbial sterilisation" : "Not gamma-irradiated"}
+                aria-label={card.irradiated ? "Irradiated" : "Non-irradiated"}
+              >
+                {card.irradiated ? "☢" : "\u{1F33F}"}
+              </span>
+            )}
+          </div>
+          {/* Right group */}
+          <div className="flex items-center gap-1.5">
+            <span
+              className="inline-flex h-6 items-center gap-1 rounded-full border px-2"
+              style={{ backgroundColor: C.bgDeep, borderColor: `${C.textMuted}33` }}
+            >
+              <span style={{ color: C.textMuted }}>THC</span>
+              <span style={{ color: C.secondary }}>{card.thc_percentage}%</span>
+            </span>
+            <span
+              className="inline-flex h-6 items-center gap-1 rounded-full border px-2"
+              style={{ backgroundColor: C.bgDeep, borderColor: `${C.textMuted}33` }}
+            >
+              <span style={{ color: C.textMuted }}>CBD</span>
+              <span style={{ color: C.secondary }}>{card.cbd_percentage}%</span>
+            </span>
+          </div>
+        </div>
+
+        {/* Best-for line — sits centred under the two chip groups.
+            The condition itself links to /strains?condition=X so
+            patients can jump straight to strains for that use case.
+            Hidden when there's no top condition (cold-start). */}
+        {card.top_condition && (
+          <div
+            className="mt-2 flex items-center justify-center gap-1.5 text-[11px] font-semibold"
+            style={{ color: C.textMuted }}
+          >
+            <span>Best for</span>
+            <Link
+              href={`/strains?condition=${encodeURIComponent(card.top_condition)}`}
+              onClick={(e) => e.stopPropagation()}
+              className="transition hover:underline"
+              style={{ color: C.primary }}
+            >
+              {card.top_condition}
+            </Link>
+          </div>
+        )}
+      </div>
+
+      {/* ── Bottom info section ───────────────────────────────────── */}
+      <div className="mt-auto px-5 pb-2">
+        {/* Rating bars — averaged review scores.
+            Holo (gold/silver) cards switch the bars to dark text/track/fill
+            so they stay readable against the bright metallic background. */}
+        <div className="mb-2 space-y-0.5">
+          <RatingBar label="Appearance" value={card.avg_appearance_rating} dark={isHolo} />
+          <RatingBar label="Aroma" value={card.avg_aroma_rating} dark={isHolo} />
+          <RatingBar label="Moisture" value={card.avg_moisture_rating} dark={isHolo} />
+          <RatingBar label="Flavour" value={card.avg_flavour_rating} dark={isHolo} />
+          <RatingBar label="Effect" value={card.avg_effect_rating} dark={isHolo} />
+        </div>
+
+        {/* Action buttons — three library toggles. Row is left-aligned
+            with right padding so the rightmost button (Fire) stays clear
+            of the 60px flip triangle in the corner. Buttons are compact
+            so the gap can be tight. relative + z-10 so clicks land here
+            and don't get stolen by the absolute-positioned flip wedge. */}
+        <div
+          className="relative z-10 mt-4 flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-4">
+            <LibraryButton
+              active={wishlisted}
+              isHolo={isHolo}
+              icon={"+"}
+              label="Wishlist"
+              onClick={(e) => { e.stopPropagation(); toggleLibrary("wishlist", wishlisted, setWishlisted); }}
+            />
+            <LibraryButton
+              active={tried}
+              isHolo={isHolo}
+              icon={"\u2713"}
+              label="Tried"
+              onClick={(e) => { e.stopPropagation(); toggleLibrary("tried", tried, setTried); }}
+            />
+            <LibraryButton
+              active={fired}
+              isHolo={isHolo}
+              icon={"\u{1F525}"}
+              label="Fire"
+              onClick={(e) => { e.stopPropagation(); toggleLibrary("favourite", fired, setFired); }}
+            />
+          </div>
+          {/* Flip \u2014 replaces the old corner-triangle wedge. Same
+              LibraryButton chrome so all four actions read as one row.
+              "Active" while the card is flipped so patients can see
+              they're on the back and can flip back. */}
+          {!bothSides && (
+            <LibraryButton
+              active={flipped}
+              isHolo={isHolo}
+              icon={"\u21bb"}
+              label="Flip"
+              onClick={(e) => { e.stopPropagation(); setFlipped(!flipped); }}
+              hoverOnly
+            />
+          )}
+        </div>
+      </div>
+
+    </div>
+  );
+
+  const backFace = (
+    <div
+      className={clsx(
+        "absolute inset-0 flex flex-col overflow-hidden rounded-2xl [backface-visibility:hidden]",
+          !bothSides && "[transform:rotateY(180deg)]",
+        tier === "legendary" && "card-holographic-gold",
+        tier === "rare" && "card-holographic",
+        tier === "legendary" && "card-glow-pulse",
+        // Mirror of the front-face pointer-events guard: the back is
+        // only interactive while it's the face the viewer sees, so
+        // hidden-back clicks can't intercept front controls.
+        !flipped && !bothSides && "pointer-events-none",
+      )}
+      style={{
+        backgroundColor: C.bgCard,
+        ...cardBorderStyles,
+      }}
+    >
+      <div className="px-5 pt-5">
+        <h3 className="text-lg font-extrabold" style={{ color: back.heading }}>{card.strain_name}</h3>
+        <p
+          className={clsx("mt-0.5 font-mono text-xs", isHolo && "font-semibold")}
+          style={{ color: back.body }}
+        >
+          Batch: {card.batch_number}
+        </p>
+        {/* Batch history — surfaces the previous sibling batch's rating
+            so patients can see if the grower is improving on this
+            strain or slipping. Only renders when both batches actually
+            have ratings, otherwise the delta is meaningless. */}
+        {(() => {
+          const ratings = [
+            card.avg_appearance_rating,
+            card.avg_aroma_rating,
+            card.avg_moisture_rating,
+            card.avg_flavour_rating,
+            card.avg_effect_rating,
+          ].filter((v): v is number => typeof v === "number");
+          const currentAvg = ratings.length === 5 ? ratings.reduce((a, b) => a + b, 0) / 5 : null;
+          const prev = card.previous_avg_rating ?? null;
+          if (currentAvg === null || prev === null || !card.previous_batch_number) return null;
+          const delta = currentAvg - prev;
+          const trend =
+            delta > 0.3
+              ? { icon: "↑", label: "Improving", color: C.primary }
+              : delta < -0.3
+                ? { icon: "↓", label: "Declining", color: "#f87171" }
+                : { icon: "→", label: "Steady", color: back.body };
+          return (
+            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
+              <span style={{ color: back.body }}>
+                Prev <span className="font-mono">{card.previous_batch_number}</span>: <b style={{ color: back.heading }}>{prev.toFixed(1)}</b>
+              </span>
+              <span className="font-semibold" style={{ color: trend.color }}>
+                {trend.icon} {trend.label}
+              </span>
+            </div>
+          );
+        })()}
+      </div>
+
+      {card.strain_description && (
+        <p
+          className={clsx(
+            "mt-3 line-clamp-3 px-5 text-xs leading-relaxed",
+            isHolo && "font-medium",
+          )}
+          style={{ color: back.body }}
+        >
+          {card.strain_description}
+        </p>
+      )}
+
+      {/* Trait rank pills — condition / effect / flavour / 30-day */}
+      {(card.recent_rank || card.top_condition || card.top_effect || card.top_flavour_label) && (
+        <div className="mt-3 flex flex-col gap-1.5 px-5">
+          {card.recent_rank && (
+            <div
+              className="flex items-center gap-2 rounded-lg px-3 py-1.5"
+              style={{ backgroundColor: back.pillBg ?? `${C.primary}10` }}
+            >
+              <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: back.label }}>30-Day Rank</span>
+              <span
+                className="ml-auto rounded px-1.5 py-0.5 text-xs font-black"
+                style={{
+                  backgroundColor: back.badgeBg ?? `${C.primary}22`,
+                  color: back.badgeText ?? C.primary,
+                }}
+              >
+                #{card.recent_rank}
+              </span>
+            </div>
+          )}
+          {card.top_condition && (
+            <Link
+              href={`/strains?condition=${encodeURIComponent(card.top_condition)}`}
+              onClick={(e) => e.stopPropagation()}
+              className="flex items-center gap-2 rounded-lg px-3 py-1.5 transition hover:brightness-125"
+              style={{ backgroundColor: back.pillBg ?? `${C.success}10` }}
+            >
+              <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: back.label }}>Condition Rank</span>
+              <span
+                className={clsx("ml-auto flex items-center gap-1.5 text-xs", isHolo ? "font-bold" : "font-semibold")}
+                style={{ color: back.value ?? C.accent }}
+              >
+                {card.top_condition}
+                {card.top_condition_rank && (
+                  <span className="rounded px-1 py-0.5 text-[9px] font-black" style={{ backgroundColor: back.badgeBg ?? `${C.accent}22`, color: back.badgeText ?? C.accent }}>
+                    #{card.top_condition_rank}
+                  </span>
+                )}
+              </span>
+            </Link>
+          )}
+          {card.top_effect && (
+            <Link
+              href={`/strains?effect=${encodeURIComponent(card.top_effect)}`}
+              onClick={(e) => e.stopPropagation()}
+              className="flex items-center gap-2 rounded-lg px-3 py-1.5 transition hover:brightness-125"
+              style={{ backgroundColor: back.pillBg ?? `#f9cf5808` }}
+            >
+              <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: back.label }}>Effect Rank</span>
+              <span
+                className={clsx("ml-auto flex items-center gap-1.5 text-xs", isHolo ? "font-bold" : "font-semibold")}
+                style={{ color: back.value ?? "#f9cf58" }}
+              >
+                {card.top_effect}
+                {card.top_effect_rank && (
+                  <span className="rounded px-1 py-0.5 text-[9px] font-black" style={{ backgroundColor: back.badgeBg ?? "#f9cf5822", color: back.badgeText ?? "#f9cf58" }}>
+                    #{card.top_effect_rank}
+                  </span>
+                )}
+              </span>
+            </Link>
+          )}
+          {card.top_flavour_label && (
+            <Link
+              href={`/strains?effect=${encodeURIComponent(card.top_flavour_label)}`}
+              onClick={(e) => e.stopPropagation()}
+              className="flex items-center gap-2 rounded-lg px-3 py-1.5 transition hover:brightness-125"
+              style={{ backgroundColor: back.pillBg ?? `${C.tertiary}08` }}
+            >
+              <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: back.label }}>Flavour Rank</span>
+              <span
+                className={clsx("ml-auto flex items-center gap-1.5 text-xs", isHolo ? "font-bold" : "font-semibold")}
+                style={{ color: back.value ?? C.tertiary }}
+              >
+                {card.top_flavour_label}
+                {card.top_flavour_rank && (
+                  <span className="rounded px-1 py-0.5 text-[9px] font-black" style={{ backgroundColor: back.badgeBg ?? `${C.tertiary}22`, color: back.badgeText ?? C.tertiary }}>
+                    #{card.top_flavour_rank}
+                  </span>
+                )}
+              </span>
+            </Link>
+          )}
+        </div>
+      )}
+
+      {/* Terpene profile */}
+      {card.top_terpenes.length > 0 && (
+        <div className="mt-4 px-5">
+          <p className="mb-2 text-xs font-bold uppercase tracking-widest" style={{ color: back.label }}>
+            Terpene Profile
+          </p>
+          {card.top_terpenes.map((t) => (
+            <div key={t.terpene_name} className="mb-1.5 flex items-center gap-2">
+              <span
+                className={clsx("w-20 cursor-help text-xs underline decoration-dotted decoration-1 underline-offset-2", isHolo && "font-semibold")}
+                style={{ color: back.body }}
+                title={terpeneSummary(t.terpene_name)}
+              >
+                {t.terpene_name}
+              </span>
+              <div className="h-1.5 flex-1 rounded-full" style={{ backgroundColor: back.terpTrack }}>
+                <div
+                  className="h-1.5 rounded-full"
+                  style={{
+                    width: `${Math.min(t.percentage * 50, 100)}%`,
+                    background: back.terpFill,
+                  }}
+                />
+              </div>
+              <span
+                className={clsx("w-10 text-right text-xs", isHolo && "font-bold")}
+                style={{ color: back.body }}
+              >
+                {t.percentage}%
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-auto px-5 pb-5 pt-4">
+        {/* Already on the strain page when both sides are shown. */}
+        {!bothSides && (
+          <Link
+            href={card.strain_id ? strainHref(card.strain_id, card.strain_slug) : `/batch/${card.id}`}
+            onClick={(e) => e.stopPropagation()}
+            className="block rounded-xl py-2.5 text-center text-sm font-bold transition hover:opacity-90"
+            style={{ backgroundColor: C.primary, color: C.bgDeep }}
+          >
+            View Details
+          </Link>
+        )}
+
+        {/* Mirror the front-face action row on the back — same four
+            buttons in the same spot so the card feels consistent no
+            matter which side you're on. Flip stays "active" here
+            because clicking it takes you back to the front. Hidden when
+            both sides show at once, so the buttons only appear once. */}
+        {!bothSides && (
+          <div className="relative z-10 mt-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-4">
+              <LibraryButton
+                active={wishlisted}
+                isHolo={isHolo}
+                icon={"+"}
+                label="Wishlist"
+                onClick={(e) => { e.stopPropagation(); toggleLibrary("wishlist", wishlisted, setWishlisted); }}
+              />
+              <LibraryButton
+                active={tried}
+                isHolo={isHolo}
+                icon={"✓"}
+                label="Tried"
+                onClick={(e) => { e.stopPropagation(); toggleLibrary("tried", tried, setTried); }}
+              />
+              <LibraryButton
+                active={fired}
+                isHolo={isHolo}
+                icon={"\u{1F525}"}
+                label="Fire"
+                onClick={(e) => { e.stopPropagation(); toggleLibrary("favourite", fired, setFired); }}
+              />
+            </div>
+            <LibraryButton
+              active={flipped}
+              isHolo={isHolo}
+              icon={"↻"}
+              label="Flip"
+              onClick={(e) => { e.stopPropagation(); setFlipped(!flipped); }}
+              hoverOnly
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  // Strain page shows both faces next to each other instead of a single
+  // flippable card, so patients can read the stats and the rank breakdown
+  // without tapping. Stacks on narrow screens.
+  if (bothSides) {
+    return (
+      <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+        <div className="relative aspect-[300/468] w-[300px] min-w-0 max-w-full">{frontFace}</div>
+        <div className="relative aspect-[300/468] w-[300px] min-w-0 max-w-full">{backFace}</div>
+      </div>
+    );
+  }
+
   return (
     <div
       className="aspect-[300/468] w-[300px] min-w-0 max-w-full cursor-pointer"
@@ -325,566 +916,8 @@ export default function StrainCard({ card }: { card: CardData }) {
           flipped && "[transform:rotateY(180deg)]"
         )}
       >
-        {/* ═══ FRONT FACE ═══ */}
-        <div
-          className={clsx(
-            "absolute inset-0 flex flex-col overflow-hidden rounded-2xl [backface-visibility:hidden]",
-            tier === "legendary" && "card-holographic-gold",
-            tier === "rare" && "card-holographic",
-            tier === "legendary" && "card-glow-pulse",
-            // backface-visibility only affects painting, not hit-testing —
-            // browsers vary on whether the hidden face still swallows
-            // clicks. Explicitly turn pointer events off on whichever
-            // face isn't currently facing the viewer.
-            flipped && "pointer-events-none",
-          )}
-          style={{
-            backgroundColor: C.bgCard,
-            ...cardBorderStyles,
-          }}
-        >
-          {/* ── Header: strain info left, rank right ─────────────────── */}
-          <div className="flex items-start justify-between px-5 pt-4 pb-2">
-            <div className="min-w-0 flex-1 pr-2">
-              {card.strain_id ? (
-                <Link
-                  href={strainHref(card.strain_id, card.strain_slug)}
-                  onClick={(e) => e.stopPropagation()}
-                  className="block truncate text-lg font-extrabold leading-tight tracking-tight transition hover:underline"
-                  style={{ color: C.primary }}
-                >
-                  {card.strain_name}
-                </Link>
-              ) : (
-                <h3 className="truncate text-lg font-extrabold leading-tight tracking-tight" style={{ color: C.primary }}>
-                  {card.strain_name}
-                </h3>
-              )}
-              {card.strain_aliases && (
-                <p
-                  className={clsx(
-                    "mt-0.5 truncate text-[11px]",
-                    isHolo && "font-semibold",
-                  )}
-                  style={{ color: isHolo ? "rgba(0,0,0,0.65)" : C.textMuted }}
-                >
-                  Aka: {card.strain_aliases}
-                </p>
-              )}
-              <p className={clsx("mt-0.5 truncate text-xs", isHolo ? "font-bold" : "font-medium")}>
-                <span style={{ color: isHolo ? "rgba(0,0,0,0.7)" : C.textMuted }}>By</span>{" "}
-                {card.grower_id ? (
-                  <Link
-                    href={`/grower/${card.grower_id}`}
-                    onClick={(e) => e.stopPropagation()}
-                    className="transition hover:underline"
-                    style={{ color: C.primary }}
-                  >
-                    {card.grower_name}
-                  </Link>
-                ) : (
-                  <span style={{ color: C.primary }}>{card.grower_name}</span>
-                )}
-              </p>
-              {/* Batch number + trend pill — batch-first UX. Small, mono,
-                  immediately under the byline so patients read "Aurora by
-                  Farm Gas, batch E123456 ↑" as one continuous identity.
-                  Trend pill only appears when the previous sibling batch
-                  has ratings to compare. */}
-              {(() => {
-                const ratings = [
-                  card.avg_appearance_rating,
-                  card.avg_aroma_rating,
-                  card.avg_moisture_rating,
-                  card.avg_flavour_rating,
-                  card.avg_effect_rating,
-                ].filter((v): v is number => typeof v === "number");
-                const currentAvg = ratings.length === 5 ? ratings.reduce((a, b) => a + b, 0) / 5 : null;
-                const prev = card.previous_avg_rating ?? null;
-                let trend: { icon: string; delta: number; color: string } | null = null;
-                if (currentAvg !== null && prev !== null) {
-                  const delta = currentAvg - prev;
-                  trend =
-                    delta > 0.3
-                      ? { icon: "↑", delta, color: C.primary }
-                      : delta < -0.3
-                        ? { icon: "↓", delta, color: "#f87171" }
-                        : { icon: "→", delta, color: C.textMuted };
-                }
-                return (
-                  <p
-                    className={clsx(
-                      "mt-1 flex items-center gap-1.5 truncate font-mono text-[10px] uppercase tracking-wider",
-                      isHolo ? "font-bold" : "font-semibold",
-                    )}
-                    style={{ color: isHolo ? "rgba(0,0,0,0.65)" : C.textMuted }}
-                    title="Current batch"
-                  >
-                    <span className="truncate">Batch {card.batch_number}</span>
-                    {trend && (
-                      <span
-                        className="shrink-0 rounded-full px-1.5 py-0.5 leading-none normal-case tracking-normal"
-                        style={{
-                          color: trend.color,
-                          backgroundColor: `${trend.color}18`,
-                          border: `1px solid ${trend.color}55`,
-                        }}
-                        title={`${trend.delta >= 0 ? "+" : ""}${trend.delta.toFixed(1)} vs previous batch`}
-                      >
-                        {trend.icon} {Math.abs(trend.delta).toFixed(1)}
-                      </span>
-                    )}
-                  </p>
-                );
-              })()}
-            </div>
-            {isRanked ? (
-              <RankHex
-                rank={displayRank}
-                tier={tier}
-                reviewCount={card.strain_review_count ?? card.review_count}
-                strainId={card.strain_id}
-                strainSlug={card.strain_slug}
-              />
-            ) : (
-              // Older batches share their strain's rank slot with the newest
-              // batch — no independent rank of their own. Show a compact
-              // "Older" chip so the header slot doesn't collapse but the
-              // reader isn't told a lie about position.
-              <div className="flex flex-col items-center gap-1 shrink-0">
-                <span
-                  className="rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wider"
-                  style={{
-                    backgroundColor: `${C.textMuted}22`,
-                    color: C.textMuted,
-                    border: `1px solid ${C.textMuted}33`,
-                  }}
-                  title="Older batch of this strain — the newer batch holds the strain's rank"
-                >
-                  Older batch
-                </span>
-                {card.review_count > 0 && card.strain_id && (
-                  <Link
-                    href={strainHref(card.strain_id, card.strain_slug, "reviews")}
-                    onClick={(e) => e.stopPropagation()}
-                    className="text-[10px] font-semibold leading-none transition hover:underline"
-                    style={{ color: C.textMuted }}
-                  >
-                    {card.review_count.toLocaleString()} rating{card.review_count !== 1 ? "s" : ""}
-                  </Link>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* ── Photo area — tap the image to open the strain page.
-                stopPropagation prevents the parent card's flip handler
-                from firing. Falls back to /batch/{id} when the batch
-                isn't attached to a strain. */}
-          <Link
-            href={card.strain_id ? strainHref(card.strain_id, card.strain_slug) : `/batch/${card.id}`}
-            onClick={(e) => e.stopPropagation()}
-            aria-label={`Open ${card.strain_name}`}
-            className="relative mx-4 flex h-52 items-center justify-center overflow-hidden rounded-xl transition hover:brightness-110"
-            style={{ backgroundColor: C.bgDeep }}
-          >
-            {card.strain_image_url && !imgError ? (
-              <img
-                src={
-                  card.strain_image_url.startsWith("http") || card.strain_image_url.startsWith("/images/")
-                    ? card.strain_image_url
-                    : `${(process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001/api/v1").replace(/\/api\/v1\/?$/, "")}${card.strain_image_url}`
-                }
-                alt={card.strain_name}
-                className="h-full w-full rounded-xl object-cover"
-                onError={handleImgError}
-              />
-            ) : (
-              <StrainImagePlaceholder
-                name={card.strain_name}
-                type={card.strain_type}
-                className="rounded-xl"
-              />
-            )}
-          </Link>
-
-          {/* ── Attribute row: type + irradiation | THC + CBD ──────────── */}
-          {/* Two-group layout: type/irradiation chips on the left, THC/CBD
-              chips on the right, justified so THC/CBD get room to breathe
-              instead of getting squeezed inside a 4-part segmented pill. */}
-          <div className="px-5 pb-2 pt-2">
-            <div
-              className="flex items-center justify-between gap-2 text-[11px] font-semibold"
-              style={{ color: C.textMuted }}
-            >
-              {/* Left group */}
-              <div className="flex items-center gap-1.5">
-                <span
-                  className="inline-flex h-6 items-center gap-1 rounded-full border px-2"
-                  style={{ backgroundColor: C.bgDeep, borderColor: `${C.textMuted}33` }}
-                >
-                  <StrainTypeIcon type={card.strain_type} size={12} />
-                  <span>{typeLbl}</span>
-                </span>
-                {card.irradiated !== undefined && card.irradiated !== null && (
-                  <span
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-full border text-sm leading-none"
-                    style={{
-                      backgroundColor: C.bgDeep,
-                      borderColor: `${C.textMuted}33`,
-                      color: card.irradiated ? "#f59e0b" : C.primary,
-                    }}
-                    title={card.irradiated ? "Gamma-irradiated for microbial sterilisation" : "Not gamma-irradiated"}
-                    aria-label={card.irradiated ? "Irradiated" : "Non-irradiated"}
-                  >
-                    {card.irradiated ? "☢" : "\u{1F33F}"}
-                  </span>
-                )}
-              </div>
-              {/* Right group */}
-              <div className="flex items-center gap-1.5">
-                <span
-                  className="inline-flex h-6 items-center gap-1 rounded-full border px-2"
-                  style={{ backgroundColor: C.bgDeep, borderColor: `${C.textMuted}33` }}
-                >
-                  <span style={{ color: C.textMuted }}>THC</span>
-                  <span style={{ color: C.secondary }}>{card.thc_percentage}%</span>
-                </span>
-                <span
-                  className="inline-flex h-6 items-center gap-1 rounded-full border px-2"
-                  style={{ backgroundColor: C.bgDeep, borderColor: `${C.textMuted}33` }}
-                >
-                  <span style={{ color: C.textMuted }}>CBD</span>
-                  <span style={{ color: C.secondary }}>{card.cbd_percentage}%</span>
-                </span>
-              </div>
-            </div>
-
-            {/* Best-for line — sits centred under the two chip groups.
-                The condition itself links to /strains?condition=X so
-                patients can jump straight to strains for that use case.
-                Hidden when there's no top condition (cold-start). */}
-            {card.top_condition && (
-              <div
-                className="mt-2 flex items-center justify-center gap-1.5 text-[11px] font-semibold"
-                style={{ color: C.textMuted }}
-              >
-                <span>Best for</span>
-                <Link
-                  href={`/strains?condition=${encodeURIComponent(card.top_condition)}`}
-                  onClick={(e) => e.stopPropagation()}
-                  className="transition hover:underline"
-                  style={{ color: C.primary }}
-                >
-                  {card.top_condition}
-                </Link>
-              </div>
-            )}
-          </div>
-
-          {/* ── Bottom info section ───────────────────────────────────── */}
-          <div className="mt-auto px-5 pb-2">
-            {/* Rating bars — averaged review scores.
-                Holo (gold/silver) cards switch the bars to dark text/track/fill
-                so they stay readable against the bright metallic background. */}
-            <div className="mb-2 space-y-0.5">
-              <RatingBar label="Appearance" value={card.avg_appearance_rating} dark={isHolo} />
-              <RatingBar label="Aroma" value={card.avg_aroma_rating} dark={isHolo} />
-              <RatingBar label="Moisture" value={card.avg_moisture_rating} dark={isHolo} />
-              <RatingBar label="Flavour" value={card.avg_flavour_rating} dark={isHolo} />
-              <RatingBar label="Effect" value={card.avg_effect_rating} dark={isHolo} />
-            </div>
-
-            {/* Action buttons — three library toggles. Row is left-aligned
-                with right padding so the rightmost button (Fire) stays clear
-                of the 60px flip triangle in the corner. Buttons are compact
-                so the gap can be tight. relative + z-10 so clicks land here
-                and don't get stolen by the absolute-positioned flip wedge. */}
-            <div
-              className="relative z-10 mt-4 flex items-center justify-between gap-3"
-            >
-              <div className="flex items-center gap-4">
-                <LibraryButton
-                  active={wishlisted}
-                  isHolo={isHolo}
-                  icon={"+"}
-                  label="Wishlist"
-                  onClick={(e) => { e.stopPropagation(); toggleLibrary("wishlist", wishlisted, setWishlisted); }}
-                />
-                <LibraryButton
-                  active={tried}
-                  isHolo={isHolo}
-                  icon={"\u2713"}
-                  label="Tried"
-                  onClick={(e) => { e.stopPropagation(); toggleLibrary("tried", tried, setTried); }}
-                />
-                <LibraryButton
-                  active={fired}
-                  isHolo={isHolo}
-                  icon={"\u{1F525}"}
-                  label="Fire"
-                  onClick={(e) => { e.stopPropagation(); toggleLibrary("favourite", fired, setFired); }}
-                />
-              </div>
-              {/* Flip \u2014 replaces the old corner-triangle wedge. Same
-                  LibraryButton chrome so all four actions read as one row.
-                  "Active" while the card is flipped so patients can see
-                  they're on the back and can flip back. */}
-              <LibraryButton
-                active={flipped}
-                isHolo={isHolo}
-                icon={"\u21bb"}
-                label="Flip"
-                onClick={(e) => { e.stopPropagation(); setFlipped(!flipped); }}
-                hoverOnly
-              />
-            </div>
-          </div>
-
-        </div>
-
-        {/* ═══ BACK FACE ═══ */}
-        <div
-          className={clsx(
-            "absolute inset-0 flex flex-col overflow-hidden rounded-2xl [backface-visibility:hidden] [transform:rotateY(180deg)]",
-            tier === "legendary" && "card-holographic-gold",
-            tier === "rare" && "card-holographic",
-            tier === "legendary" && "card-glow-pulse",
-            // Mirror of the front-face pointer-events guard: the back is
-            // only interactive while it's the face the viewer sees, so
-            // hidden-back clicks can't intercept front controls.
-            !flipped && "pointer-events-none",
-          )}
-          style={{
-            backgroundColor: C.bgCard,
-            ...cardBorderStyles,
-          }}
-        >
-          <div className="px-5 pt-5">
-            <h3 className="text-lg font-extrabold" style={{ color: back.heading }}>{card.strain_name}</h3>
-            <p
-              className={clsx("mt-0.5 font-mono text-xs", isHolo && "font-semibold")}
-              style={{ color: back.body }}
-            >
-              Batch: {card.batch_number}
-            </p>
-            {/* Batch history — surfaces the previous sibling batch's rating
-                so patients can see if the grower is improving on this
-                strain or slipping. Only renders when both batches actually
-                have ratings, otherwise the delta is meaningless. */}
-            {(() => {
-              const ratings = [
-                card.avg_appearance_rating,
-                card.avg_aroma_rating,
-                card.avg_moisture_rating,
-                card.avg_flavour_rating,
-                card.avg_effect_rating,
-              ].filter((v): v is number => typeof v === "number");
-              const currentAvg = ratings.length === 5 ? ratings.reduce((a, b) => a + b, 0) / 5 : null;
-              const prev = card.previous_avg_rating ?? null;
-              if (currentAvg === null || prev === null || !card.previous_batch_number) return null;
-              const delta = currentAvg - prev;
-              const trend =
-                delta > 0.3
-                  ? { icon: "↑", label: "Improving", color: C.primary }
-                  : delta < -0.3
-                    ? { icon: "↓", label: "Declining", color: "#f87171" }
-                    : { icon: "→", label: "Steady", color: back.body };
-              return (
-                <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
-                  <span style={{ color: back.body }}>
-                    Prev <span className="font-mono">{card.previous_batch_number}</span>: <b style={{ color: back.heading }}>{prev.toFixed(1)}</b>
-                  </span>
-                  <span className="font-semibold" style={{ color: trend.color }}>
-                    {trend.icon} {trend.label}
-                  </span>
-                </div>
-              );
-            })()}
-          </div>
-
-          {card.strain_description && (
-            <p
-              className={clsx(
-                "mt-3 line-clamp-3 px-5 text-xs leading-relaxed",
-                isHolo && "font-medium",
-              )}
-              style={{ color: back.body }}
-            >
-              {card.strain_description}
-            </p>
-          )}
-
-          {/* Trait rank pills — condition / effect / flavour / 30-day */}
-          {(card.recent_rank || card.top_condition || card.top_effect || card.top_flavour_label) && (
-            <div className="mt-3 flex flex-col gap-1.5 px-5">
-              {card.recent_rank && (
-                <div
-                  className="flex items-center gap-2 rounded-lg px-3 py-1.5"
-                  style={{ backgroundColor: back.pillBg ?? `${C.primary}10` }}
-                >
-                  <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: back.label }}>30-Day Rank</span>
-                  <span
-                    className="ml-auto rounded px-1.5 py-0.5 text-xs font-black"
-                    style={{
-                      backgroundColor: back.badgeBg ?? `${C.primary}22`,
-                      color: back.badgeText ?? C.primary,
-                    }}
-                  >
-                    #{card.recent_rank}
-                  </span>
-                </div>
-              )}
-              {card.top_condition && (
-                <Link
-                  href={`/strains?condition=${encodeURIComponent(card.top_condition)}`}
-                  onClick={(e) => e.stopPropagation()}
-                  className="flex items-center gap-2 rounded-lg px-3 py-1.5 transition hover:brightness-125"
-                  style={{ backgroundColor: back.pillBg ?? `${C.success}10` }}
-                >
-                  <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: back.label }}>Condition Rank</span>
-                  <span
-                    className={clsx("ml-auto flex items-center gap-1.5 text-xs", isHolo ? "font-bold" : "font-semibold")}
-                    style={{ color: back.value ?? C.accent }}
-                  >
-                    {card.top_condition}
-                    {card.top_condition_rank && (
-                      <span className="rounded px-1 py-0.5 text-[9px] font-black" style={{ backgroundColor: back.badgeBg ?? `${C.accent}22`, color: back.badgeText ?? C.accent }}>
-                        #{card.top_condition_rank}
-                      </span>
-                    )}
-                  </span>
-                </Link>
-              )}
-              {card.top_effect && (
-                <Link
-                  href={`/strains?effect=${encodeURIComponent(card.top_effect)}`}
-                  onClick={(e) => e.stopPropagation()}
-                  className="flex items-center gap-2 rounded-lg px-3 py-1.5 transition hover:brightness-125"
-                  style={{ backgroundColor: back.pillBg ?? `#f9cf5808` }}
-                >
-                  <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: back.label }}>Effect Rank</span>
-                  <span
-                    className={clsx("ml-auto flex items-center gap-1.5 text-xs", isHolo ? "font-bold" : "font-semibold")}
-                    style={{ color: back.value ?? "#f9cf58" }}
-                  >
-                    {card.top_effect}
-                    {card.top_effect_rank && (
-                      <span className="rounded px-1 py-0.5 text-[9px] font-black" style={{ backgroundColor: back.badgeBg ?? "#f9cf5822", color: back.badgeText ?? "#f9cf58" }}>
-                        #{card.top_effect_rank}
-                      </span>
-                    )}
-                  </span>
-                </Link>
-              )}
-              {card.top_flavour_label && (
-                <Link
-                  href={`/strains?effect=${encodeURIComponent(card.top_flavour_label)}`}
-                  onClick={(e) => e.stopPropagation()}
-                  className="flex items-center gap-2 rounded-lg px-3 py-1.5 transition hover:brightness-125"
-                  style={{ backgroundColor: back.pillBg ?? `${C.tertiary}08` }}
-                >
-                  <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: back.label }}>Flavour Rank</span>
-                  <span
-                    className={clsx("ml-auto flex items-center gap-1.5 text-xs", isHolo ? "font-bold" : "font-semibold")}
-                    style={{ color: back.value ?? C.tertiary }}
-                  >
-                    {card.top_flavour_label}
-                    {card.top_flavour_rank && (
-                      <span className="rounded px-1 py-0.5 text-[9px] font-black" style={{ backgroundColor: back.badgeBg ?? `${C.tertiary}22`, color: back.badgeText ?? C.tertiary }}>
-                        #{card.top_flavour_rank}
-                      </span>
-                    )}
-                  </span>
-                </Link>
-              )}
-            </div>
-          )}
-
-          {/* Terpene profile */}
-          {card.top_terpenes.length > 0 && (
-            <div className="mt-4 px-5">
-              <p className="mb-2 text-xs font-bold uppercase tracking-widest" style={{ color: back.label }}>
-                Terpene Profile
-              </p>
-              {card.top_terpenes.map((t) => (
-                <div key={t.terpene_name} className="mb-1.5 flex items-center gap-2">
-                  <span
-                    className={clsx("w-20 cursor-help text-xs underline decoration-dotted decoration-1 underline-offset-2", isHolo && "font-semibold")}
-                    style={{ color: back.body }}
-                    title={terpeneSummary(t.terpene_name)}
-                  >
-                    {t.terpene_name}
-                  </span>
-                  <div className="h-1.5 flex-1 rounded-full" style={{ backgroundColor: back.terpTrack }}>
-                    <div
-                      className="h-1.5 rounded-full"
-                      style={{
-                        width: `${Math.min(t.percentage * 50, 100)}%`,
-                        background: back.terpFill,
-                      }}
-                    />
-                  </div>
-                  <span
-                    className={clsx("w-10 text-right text-xs", isHolo && "font-bold")}
-                    style={{ color: back.body }}
-                  >
-                    {t.percentage}%
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="mt-auto px-5 pb-5 pt-4">
-            <Link
-              href={card.strain_id ? strainHref(card.strain_id, card.strain_slug) : `/batch/${card.id}`}
-              onClick={(e) => e.stopPropagation()}
-              className="block rounded-xl py-2.5 text-center text-sm font-bold transition hover:opacity-90"
-              style={{ backgroundColor: C.primary, color: C.bgDeep }}
-            >
-              View Details
-            </Link>
-
-            {/* Mirror the front-face action row on the back — same four
-                buttons in the same spot so the card feels consistent no
-                matter which side you're on. Flip stays "active" here
-                because clicking it takes you back to the front. */}
-            <div className="relative z-10 mt-4 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-4">
-                <LibraryButton
-                  active={wishlisted}
-                  isHolo={isHolo}
-                  icon={"+"}
-                  label="Wishlist"
-                  onClick={(e) => { e.stopPropagation(); toggleLibrary("wishlist", wishlisted, setWishlisted); }}
-                />
-                <LibraryButton
-                  active={tried}
-                  isHolo={isHolo}
-                  icon={"✓"}
-                  label="Tried"
-                  onClick={(e) => { e.stopPropagation(); toggleLibrary("tried", tried, setTried); }}
-                />
-                <LibraryButton
-                  active={fired}
-                  isHolo={isHolo}
-                  icon={"\u{1F525}"}
-                  label="Fire"
-                  onClick={(e) => { e.stopPropagation(); toggleLibrary("favourite", fired, setFired); }}
-                />
-              </div>
-              <LibraryButton
-                active={flipped}
-                isHolo={isHolo}
-                icon={"↻"}
-                label="Flip"
-                onClick={(e) => { e.stopPropagation(); setFlipped(!flipped); }}
-                hoverOnly
-              />
-            </div>
-          </div>
-        </div>
+        {frontFace}
+        {backFace}
       </div>
     </div>
   );

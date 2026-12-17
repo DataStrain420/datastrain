@@ -19,6 +19,7 @@ const C = brand;
 const REVIEWS_PER_PAGE = 10;
 const LEFT_COLUMN_MAX = 360; // matches the strain card's natural width, so
                               // the supporting boxes below it align to its edges
+const BOTH_SIDES_MAX = 616; // two 300px card faces + 16px gap, front and back side by side
 
 /* ── Types ─────────────────────────────────────────────────────────────────── */
 
@@ -496,9 +497,12 @@ export default function StrainDetailPage() {
               desktop. Mobile stacks with the card on top so the visual
               anchor still leads. */}
         <div className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-stretch">
-          <div className="mx-auto w-full shrink-0 lg:mx-0" style={{ maxWidth: LEFT_COLUMN_MAX }}>
+          <div
+            className="mx-auto w-full shrink-0 lg:mx-0"
+            style={{ maxWidth: card ? BOTH_SIDES_MAX : LEFT_COLUMN_MAX }}
+          >
             {card ? (
-              <StrainCard card={stats ? { ...card, rank: stats.overall_rank } : card} />
+              <StrainCard card={stats ? { ...card, rank: stats.overall_rank } : card} bothSides />
             ) : (
               <div
                 className="flex h-[468px] w-full items-center justify-center rounded-2xl"
