@@ -126,3 +126,17 @@ export async function apiFetchWithMeta<T>(
   const data = (await res.json()) as T;
   return { data, total: Number.isFinite(total as number) ? total : null };
 }
+
+const BACKEND_ORIGIN = API_URL.replace(/\/api\/v1\/?$/, "");
+
+/** Uploaded files (review photos, avatars) are stored as "/uploads/..." paths
+ * on the backend. Turn those into a full URL on the API host so they load
+ * from the site's own domain. Absolute URLs and the site's own static paths
+ * (like /images/...) pass through unchanged. */
+export function mediaUrl(url: string): string;
+export function mediaUrl(url: string | null | undefined): string | null;
+export function mediaUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  if (url.startsWith("/uploads/")) return `${BACKEND_ORIGIN}${url}`;
+  return url;
+}
