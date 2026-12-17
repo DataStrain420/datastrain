@@ -29,14 +29,23 @@ interface AuthContextType {
   user: UserData | null;
   token: string | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  /**
+   * Whether this account is switched on for early access (see
+   * /admin/early-access). null while unknown: signed out, or still checking.
+   */
+  hasAccess: boolean | null;
+  /** Ask again whether the account is switched on; also renews the gate cookie. */
+  checkAccess: () => Promise<boolean | null>;
+  /** Resolves to whether the account has early access. */
+  login: (email: string, password: string) => Promise<boolean | null>;
   register: (
     username: string,
     email: string,
     password: string,
     isVerified: boolean
-  ) => Promise<void>;
-  logout: () => void;
+  ) => Promise<boolean | null>;
+  /** Signs out and removes the gate cookie; resolves once both are done. */
+  logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
 
@@ -44,9 +53,11 @@ const AuthContext = createContext<AuthContextType>({
   user: null,
   token: null,
   loading: false,
-  login: async () => {},
-  register: async () => {},
-  logout: () => {},
+  hasAccess: null,
+  checkAccess: async () => null,
+  login: async () => null,
+  register: async () => null,
+  logout: async () => {},
   refreshUser: async () => {},
 });
 
@@ -65,16 +76,55 @@ function getStoredUser(): UserData | null {
   }
 }
 
+/**
+ * Asks the app's /api/preview-login route whether this account is switched on
+ * for early access. That route sets the cookie that gets past the site's gate
+ * when it is, and clears it when it isn't. null if it couldn't be checked.
+ */
+async function syncAccess(token: string): Promise<boolean | null> {
+  try {
+    const res = await fetch("/api/preview-login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
+    if (res.status === 401) return false;
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => ({}));
+    return data.access === true;
+  } catch {
+    return null;
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserData | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [hasAccess, setHasAccess] = useState<boolean | null>(null);
 
-  // Hydrate from localStorage after mount to avoid SSR mismatch
+  // Hydrate from localStorage after mount to avoid SSR mismatch. Then
+  // re-check early access, which renews the gate cookie or, if the account
+  // has been switched off, removes it.
   useEffect(() => {
-    setToken(getStoredToken());
+    const stored = getStoredToken();
+    setToken(stored);
     setUser(getStoredUser());
     setLoading(false);
+    if (stored) {
+      void syncAccess(stored).then(setHasAccess);
+    } else {
+      // Signed out: make sure no gate cookie is left behind.
+      void fetch("/api/preview-login", { method: "DELETE" }).catch(() => {});
+    }
+  }, []);
+
+  const checkAccess = useCallback(async () => {
+    const t = getStoredToken();
+    if (!t) return null;
+    const ok = await syncAccess(t);
+    setHasAccess(ok);
+    return ok;
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
@@ -89,6 +139,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem("ds_user", JSON.stringify(res.user));
     setToken(res.access_token);
     setUser(res.user);
+    const ok = await syncAccess(res.access_token);
+    setHasAccess(ok);
+    return ok;
   }, []);
 
   const register = useCallback(
@@ -114,6 +167,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem("ds_user", JSON.stringify(res.user));
       setToken(res.access_token);
       setUser(res.user);
+      const ok = await syncAccess(res.access_token);
+      setHasAccess(ok);
+      return ok;
     },
     []
   );
@@ -128,15 +184,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
     localStorage.removeItem("ds_token");
     localStorage.removeItem("ds_user");
     setToken(null);
     setUser(null);
+    setHasAccess(null);
+    // Signed out means the landing page: drop the gate cookie too.
+    await fetch("/api/preview-login", { method: "DELETE" }).catch(() => {});
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout, refreshUser }}>
+    <AuthContext.Provider value={{
+        user,
+        token,
+        loading,
+        hasAccess,
+        checkAccess,
+        login,
+        register,
+        logout,
+        refreshUser,
+      }}>
       {children}
     </AuthContext.Provider>
   );

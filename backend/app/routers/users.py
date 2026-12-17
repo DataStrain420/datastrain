@@ -17,7 +17,7 @@ from app.config import settings
 from app.database import get_db
 import json
 
-from app.models import Batch, PasswordResetToken, Review, ReviewStatus, User, UserFollow
+from app.models import Batch, EarlyAccessSignup, PasswordResetToken, Review, ReviewStatus, User, UserFollow
 from app.schemas.users import (
     EmblemResponse,
     ForgotPasswordRequest,
@@ -30,7 +30,9 @@ from app.schemas.users import (
     UserResponse,
     UserUpdate,
 )
+from app.routers.early_access import account_has_access
 from app.services.email import send_password_reset_email
+from app.services.notify import notify_new_signup
 from app.services.emblems import get_all_emblems_with_status
 from app.services.ranks import get_progression, maybe_promote
 
@@ -38,7 +40,11 @@ router = APIRouter(prefix="/users", tags=["users"])
 
 
 @router.post("/register", response_model=TokenResponse, status_code=201)
-async def register(data: UserCreate, db: AsyncSession = Depends(get_db)):
+async def register(
+    data: UserCreate,
+    background: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+):
     # Check uniqueness
     existing = await db.execute(
         select(User).where((User.email == data.email) | (User.username == data.username))
@@ -55,6 +61,17 @@ async def register(data: UserCreate, db: AsyncSession = Depends(get_db)):
     db.add(user)
     await db.flush()
     await db.refresh(user)
+
+    # During early access a new account waits for the owner to switch it on
+    # in /admin/early-access, so put it on that list (once) and ping them.
+    email = (user.email or "").strip().lower()
+    if email and not await account_has_access(db, email):
+        listed = await db.scalar(
+            select(EarlyAccessSignup.id).where(EarlyAccessSignup.email == email)
+        )
+        if listed is None:
+            db.add(EarlyAccessSignup(email=email, source="account"))
+            background.add_task(notify_new_signup, email, "account")
 
     token = create_access_token({"sub": str(user.id)})
     resp = UserResponse.model_validate(user)

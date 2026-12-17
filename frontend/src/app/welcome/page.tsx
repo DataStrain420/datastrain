@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import EarlyAccessForm from "./EarlyAccessForm";
+import { headers } from "next/headers";
 
 /**
- * Public landing page. While the site is in early access (PREVIEW_PASSWORD
- * set), middleware rewrites "/" here for anyone without the access cookie,
- * so datastrain.co.uk shows this page and the rest of the app stays behind
- * the password screen. Early-access members use the "Enter DataStrain" link.
+ * Public landing page. While the site is in early access (PREVIEW_SECRET
+ * set), middleware shows this page, at the URL they opened, to anyone who
+ * is signed out or whose account isn't switched on yet. From here they
+ * create an account (which lands in /admin/early-access for the owner to
+ * approve) or sign in.
  */
 
 export const metadata: Metadata = {
@@ -18,7 +19,13 @@ export const metadata: Metadata = {
 
 const BG = "#222222";
 const GREEN = "#8ff09a";
-const ENTER_HREF = "/preview-login?redirect=/";
+
+/** Where "Sign in" should bring them back to: the page they tried to open. */
+async function signInHref(): Promise<string> {
+  const path = (await headers()).get("x-ds-path") || "/";
+  const safe = path.startsWith("/") && !path.startsWith("//") ? path : "/";
+  return safe === "/" ? "/login" : `/login?redirect=${encodeURIComponent(safe)}`;
+}
 
 const FEATURES = [
   {
@@ -38,22 +45,36 @@ const FEATURES = [
   },
 ];
 
-function EnterLink({ className = "" }: { className?: string }) {
+function AccountLinks({ signIn, className = "" }: { signIn: string; className?: string }) {
   return (
-    <p className={`text-sm text-neutral-300 ${className}`}>
-      Already have early access?{" "}
+    <div className={`flex flex-col items-center gap-4 ${className}`}>
       <Link
-        href={ENTER_HREF}
-        className="font-semibold underline-offset-4 hover:underline"
-        style={{ color: GREEN }}
+        href="/register"
+        className="rounded-lg px-8 py-3 text-base font-bold transition hover:opacity-90"
+        style={{ backgroundColor: GREEN, color: BG }}
       >
-        Enter DataStrain &rarr;
+        Create your account
       </Link>
-    </p>
+      <p className="max-w-sm text-xs text-neutral-400">
+        We&apos;re letting people in a few at a time. Create an account and we&apos;ll switch it
+        on as soon as there&apos;s room.
+      </p>
+      <p className="text-sm text-neutral-300">
+        Already have an account?{" "}
+        <Link
+          href={signIn}
+          className="font-semibold underline-offset-4 hover:underline"
+          style={{ color: GREEN }}
+        >
+          Sign in &rarr;
+        </Link>
+      </p>
+    </div>
   );
 }
 
-export default function WelcomePage() {
+export default async function WelcomePage() {
+  const signIn = await signInHref();
   return (
     <div className="min-h-screen" style={{ backgroundColor: BG }}>
       {/* The floating bug-report launcher is for testers inside the app. */}
@@ -70,11 +91,11 @@ export default function WelcomePage() {
           className="h-10 w-auto"
         />
         <Link
-          href={ENTER_HREF}
+          href={signIn}
           className="absolute right-6 hidden rounded-lg border px-4 py-2 text-sm font-semibold transition hover:bg-white/5 sm:block"
           style={{ borderColor: `${GREEN}66`, color: GREEN }}
         >
-          Early access login
+          Sign in
         </Link>
       </header>
 
@@ -107,8 +128,7 @@ export default function WelcomePage() {
             Coming Soon
           </p>
 
-          <EarlyAccessForm source="landing-hero" className="mt-10" />
-          <EnterLink className="mt-5" />
+          <AccountLinks signIn={signIn} className="mt-10" />
         </div>
       </section>
 
@@ -147,8 +167,7 @@ export default function WelcomePage() {
         <p className="mt-4" style={{ color: GREEN }}>
           Help us build a smarter cannabis community.
         </p>
-        <EarlyAccessForm source="landing-footer" className="mt-10" />
-        <EnterLink className="mt-5" />
+        <AccountLinks signIn={signIn} className="mt-10" />
       </section>
 
       {/* ── Footer ─────────────────────────────────────────────────── */}

@@ -1,19 +1,32 @@
 /**
  * Preview-gate access cookies.
  *
- * Two kinds of cookie get someone past the gate in middleware.ts:
- *  - the shared PREVIEW_PASSWORD itself (the owner's master password), or
- *  - a signed per-person cookie, issued after the backend has checked an
- *    approved early-access member's email + personal password.
+ * Only one kind of cookie gets someone past the gate in middleware.ts: a
+ * signed cookie tied to one account's email, issued by /api/preview-login
+ * after the backend confirms the owner has switched that account on. There
+ * is no shared password; the owner gets in by signing in to their own
+ * (admin) account, like everyone else.
  *
- * The signed cookie is "inv.<email b64url>.<issued ms>.<HMAC b64url>",
- * keyed with PREVIEW_PASSWORD, so no extra secret is needed and changing
- * PREVIEW_PASSWORD logs everyone out. Uses Web Crypto so it runs in both
- * the Edge middleware and Node route handlers.
+ * The cookie is "inv.<email b64url>.<issued ms>.<HMAC b64url>", keyed with
+ * previewSecret(). Changing that secret logs everyone out. Uses Web Crypto so
+ * it runs in both the Edge middleware and Node route handlers.
  */
 
 export const ACCESS_COOKIE = "ds_preview_access";
-export const ACCESS_MAX_AGE_S = 60 * 60 * 24 * 30; // 30 days
+// Short, and renewed by the app on every visit after re-checking the
+// account, so an account that's switched off can't coast on an old cookie.
+export const ACCESS_MAX_AGE_S = 60 * 60 * 24 * 7; // 7 days
+
+/**
+ * The key that signs access cookies, and the switch for the gate: empty means
+ * the gate is off. PREVIEW_SECRET should be a long random value that nobody
+ * types. PREVIEW_PASSWORD is still read so existing deployments keep their
+ * gate on, but a value people have been told can be used to forge cookies, so
+ * set PREVIEW_SECRET.
+ */
+export function previewSecret(): string {
+  return process.env.PREVIEW_SECRET || process.env.PREVIEW_PASSWORD || "";
+}
 
 const enc = new TextEncoder();
 
@@ -69,6 +82,7 @@ export async function readInviteCookie(secret: string, value: string): Promise<s
 
 export async function hasPreviewAccess(secret: string, value: string | undefined): Promise<boolean> {
   if (!secret || !value) return false;
-  if (safeEqual(value, secret)) return true;
+  // Only signed per-person cookies count. Old cookies that held the shared
+  // password itself no longer let anyone in.
   return (await readInviteCookie(secret, value)) !== null;
 }
