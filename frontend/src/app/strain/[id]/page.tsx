@@ -219,7 +219,7 @@ function RankStatsPanel({
 
   return (
     <div
-      className="w-full shrink-0 rounded-2xl p-5 sm:w-64"
+      className="order-first w-full shrink-0 rounded-2xl p-5 sm:order-none sm:w-64"
       style={{
         backgroundColor: C.bgDeep,
         border: `1px solid ${C.primary}44`,
