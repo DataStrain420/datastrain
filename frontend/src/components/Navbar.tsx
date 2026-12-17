@@ -680,6 +680,16 @@ export function PublicNavActions() {
                     Admin Dashboard
                   </button>
                 )}
+                {user.is_admin && (
+                  <button
+                    onClick={() => { setProfileOpen(false); router.push("/admin/early-access"); }}
+                    className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm font-semibold transition hover:bg-white/5"
+                    style={{ color: C.secondary }}
+                  >
+                    <span className="text-base" aria-hidden>{"\u{1F511}"}</span>
+                    Access requests
+                  </button>
+                )}
                 <button
                   onClick={() => { setProfileOpen(false); router.push("/portal/dashboard"); }}
                   className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm transition hover:bg-white/5 hover:text-white"

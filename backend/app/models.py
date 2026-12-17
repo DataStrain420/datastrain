@@ -611,6 +611,18 @@ class EarlyAccessPass(Base):
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
+class EarlyAccessDenial(Base):
+    """An early-access sign-up the owner turned down. Its own table, like
+    early_access_passes, because startup create_all only adds new tables.
+    Approving the email later deletes the row."""
+
+    __tablename__ = "early_access_denials"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
 class PasswordResetToken(Base):
     """One-time "forgot password" link sent to a patient's email. Only a
     SHA-256 hash of the token is stored, so a database leak can't be used
