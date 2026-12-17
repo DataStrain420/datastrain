@@ -757,8 +757,13 @@ export default function StrainDetailPage() {
 
         {/* ── Most Recent Batches — full-width horizontal row so the
               batches read as a sequence rather than a stack. */}
+        {/* Batches and pharmacies share a row on desktop so a strain with
+            only a couple of batches doesn't leave a wide empty gap. */}
+        <div
+          className={`mb-8 grid gap-6 ${batchCards.length > 0 && pharmacies.length > 0 ? "lg:grid-cols-[minmax(0,auto)_minmax(24rem,1fr)]" : ""}`}
+        >
         {batchCards.length > 0 && (
-          <section className="mb-8">
+          <section className="min-w-0">
             <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-white">
               Most Recent Batches
             </h2>
@@ -802,7 +807,7 @@ export default function StrainDetailPage() {
 
         {/* ── Where to get it — pharmacies that dispense this strain */}
         {pharmacies.length > 0 && (
-          <section className="mb-8">
+          <section className="min-w-0">
             <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-white">
               Where to Get It
             </h2>
@@ -813,28 +818,31 @@ export default function StrainDetailPage() {
               <p className="mb-3 text-xs" style={{ color: C.textMuted }}>
                 UK pharmacies currently dispensing batches of {strain.name}.
               </p>
-              <div className="flex flex-wrap gap-2">
+              <ul>
                 {pharmacies.map((p) => (
-                  <Link
-                    key={p.id}
-                    href={`/pharmacy/${p.id}`}
-                    className="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:brightness-125"
-                    style={{
-                      backgroundColor: `${C.primary}15`,
-                      color: C.primary,
-                      border: `1px solid ${C.primary}44`,
-                    }}
-                  >
-                    <span>{"\u{1F3E5}"}</span>
-                    <span>{p.name}</span>
-                    {p.verified && <span title="Verified pharmacy">{"\u{2705}"}</span>}
-                    <span aria-hidden style={{ opacity: 0.6 }}>{"→"}</span>
-                  </Link>
+                  <li key={p.id} className="border-b last:border-b-0" style={{ borderColor: `${C.textMuted}1f` }}>
+                    <Link
+                      href={`/pharmacy/${p.id}`}
+                      className="flex items-center justify-between gap-3 py-2.5 text-sm transition hover:opacity-80"
+                    >
+                      <span className="flex min-w-0 items-center gap-2 font-medium text-white">
+                        <span aria-hidden>{"\u{1F3E5}"}</span>
+                        <span className="truncate">{p.name}</span>
+                        {p.verified && (
+                          <span className="shrink-0 text-xs font-semibold" style={{ color: C.primary }} title="Verified pharmacy">
+                            {"\u2713"} Verified
+                          </span>
+                        )}
+                      </span>
+                      <span aria-hidden className="shrink-0" style={{ color: C.textMuted }}>{"→"}</span>
+                    </Link>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           </section>
         )}
+        </div>
 
         {/* ── Reviews — full width; the cards themselves flow into two
               columns on desktop so the section fills the viewport width. */}
