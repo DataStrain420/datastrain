@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { strainHref } from "@/lib/strain-url";
 import { brand } from "@/lib/brand";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, mediaUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { getTier } from "@/lib/ranks";
 import StrainImagePlaceholder from "@/components/StrainImagePlaceholder";
@@ -516,12 +516,12 @@ export default function ReviewCard({
             {photos.map((url, i) => (
               <button
                 key={i}
-                onClick={() => setLightboxUrl(url)}
+                onClick={() => setLightboxUrl(mediaUrl(url))}
                 className="h-16 w-16 overflow-hidden rounded-lg border transition hover:opacity-80"
                 style={{ borderColor: `${brand.textMuted}22` }}
               >
                 <img
-                  src={url}
+                  src={mediaUrl(url)}
                   alt={`Review photo ${i + 1}`}
                   className="h-full w-full object-cover"
                 />
@@ -679,7 +679,7 @@ export default function ReviewCard({
                     >
                       {c.avatar_url ? (
                         <img
-                          src={c.avatar_url.startsWith("http") ? c.avatar_url : `http://localhost:8001${c.avatar_url}`}
+                          src={mediaUrl(c.avatar_url)}
                           alt={c.username || ""}
                           className="h-full w-full rounded-full object-cover"
                         />

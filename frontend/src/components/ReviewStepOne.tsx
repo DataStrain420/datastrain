@@ -491,7 +491,7 @@ export default function ReviewStepOne({ onSuccess, onCancel }: ReviewStepOneProp
       <SectionCard
         step={5}
         title="Confirm & submit"
-        subtitle="Reviews are verified within 24 hours before they appear."
+        subtitle="Your review appears straight away marked Unverified, until we check it (usually within 24 hours)."
         complete={confirmComplete}
       >
         <div className="space-y-3">
