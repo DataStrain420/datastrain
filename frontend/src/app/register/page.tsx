@@ -28,7 +28,7 @@ function RegisterPageInner() {
   const params = useSearchParams();
   const redirect = safeRedirect(params.get("redirect"));
   const [username, setUsername] = useState("");
-  // Approved early-access members arrive with ?email= from the access screen.
+  // Links can prefill the email with ?email=.
   const [email, setEmail] = useState(params.get("email") || "");
   const [password, setPassword] = useState("");
   const [isVerified, setIsVerified] = useState(false);
@@ -44,8 +44,10 @@ function RegisterPageInner() {
     setError("");
     setLoading(true);
     try {
-      await register(username, email, password, isVerified);
-      window.location.href = redirect;
+      const access = await register(username, email, password, isVerified);
+      // New accounts wait for the owner to switch them on, unless already
+      // approved (e.g. invited by email from /admin/early-access).
+      window.location.href = access === false ? "/access-pending" : redirect;
     } catch (err: any) {
       setError(err.message || "Registration failed");
       setLoading(false);

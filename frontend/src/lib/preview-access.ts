@@ -2,10 +2,10 @@
  * Preview-gate access cookies.
  *
  * Only one kind of cookie gets someone past the gate in middleware.ts: a
- * signed per-person cookie, issued after the backend has checked an approved
- * early-access member's email + personal password. There is no shared
- * password any more; the owner gets in with a pass of their own, like
- * everyone else.
+ * signed cookie tied to one account's email, issued by /api/preview-login
+ * after the backend confirms the owner has switched that account on. There
+ * is no shared password; the owner gets in by signing in to their own
+ * (admin) account, like everyone else.
  *
  * The cookie is "inv.<email b64url>.<issued ms>.<HMAC b64url>", keyed with
  * previewSecret(). Changing that secret logs everyone out. Uses Web Crypto so
@@ -13,7 +13,9 @@
  */
 
 export const ACCESS_COOKIE = "ds_preview_access";
-export const ACCESS_MAX_AGE_S = 60 * 60 * 24 * 30; // 30 days
+// Short, and renewed by the app on every visit after re-checking the
+// account, so an account that's switched off can't coast on an old cookie.
+export const ACCESS_MAX_AGE_S = 60 * 60 * 24 * 7; // 7 days
 
 /**
  * The key that signs access cookies, and the switch for the gate: empty means

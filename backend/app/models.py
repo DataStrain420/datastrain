@@ -596,10 +596,12 @@ class EarlyAccessSignup(Base):
 
 
 class EarlyAccessPass(Base):
-    """Personal access password the owner gave an approved early-access
-    sign-up. Lets that person past the site's preview gate so they can
-    create an account. A separate table (not columns on
-    early_access_signups) because startup create_all only adds new tables."""
+    """An email the owner has approved for early access: the account with
+    this email may use the site (revoked_at set = switched off). A separate
+    table (not columns on early_access_signups or users) because startup
+    create_all only adds new tables. password_hash is left over from when
+    approval meant a personal access password and now holds the hash of a
+    random value nobody knows."""
 
     __tablename__ = "early_access_passes"
 

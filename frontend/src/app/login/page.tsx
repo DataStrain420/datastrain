@@ -24,7 +24,7 @@ export default function LoginPage() {
 }
 
 function LoginPageInner() {
-  const { login, user, loading: authLoading } = useAuth();
+  const { login, user, hasAccess, loading: authLoading } = useAuth();
   const router = useRouter();
   const params = useSearchParams();
   const redirect = safeRedirect(params.get("redirect"));
@@ -33,19 +33,32 @@ function LoginPageInner() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // Redirect if already logged in
+  // Already signed in: go on once the account's early access is known.
   useEffect(() => {
-    if (!authLoading && user) {
-      router.push(redirect);
+    if (authLoading || !user || hasAccess === null) return;
+    if (hasAccess) {
+      window.location.href = redirect;
+    } else {
+      router.push("/access-pending");
     }
-  }, [user, authLoading, router, redirect]);
+  }, [user, hasAccess, authLoading, router, redirect]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError("");
     setLoading(true);
     try {
-      await login(email, password);
+      const access = await login(email, password);
+      if (access === false) {
+        // Signed in, but the owner hasn't switched this account on yet.
+        window.location.href = "/access-pending";
+        return;
+      }
+      if (access === null) {
+        setError("Signed in, but we couldn't check your access just now. Please try again in a minute.");
+        setLoading(false);
+        return;
+      }
       // Use window.location for full reload so auth context reads localStorage fresh
       window.location.href = redirect;
     } catch (err: any) {

@@ -4,16 +4,33 @@ import { ACCESS_COOKIE, hasPreviewAccess, previewSecret } from "@/lib/preview-ac
 /**
  * Early-access gate.
  * Set PREVIEW_SECRET (a long random value; PREVIEW_PASSWORD still works as a
- * fallback) to turn it on. When set, all pages need a per-person access
- * cookie. Remove both env vars to turn the gate off.
+ * fallback) to turn it on. When set, all pages need an access cookie tied to
+ * an account the owner has switched on in /admin/early-access. Remove both
+ * env vars to turn the gate off.
  *
- * While the gate is on, "/" is public: visitors without the cookie see the
- * landing page (/welcome) with its early-access sign-up and a link to the
- * password screen. Every other page still needs the password.
- *
- * Access is only ever an approved early-access member's own email + personal
- * password (see lib/preview-access.ts); there is no shared password.
+ * While the gate is on, anyone without the cookie sees the landing page
+ * (/welcome) at whatever URL they opened, with links to sign in or create
+ * an account. Signing in, creating an account and resetting a
+ * password are public too, so people can get to the point where the owner
+ * can switch them on. Every other page needs the cookie. There is no shared
+ * password (see lib/preview-access.ts and app/api/preview-login).
+ * Sign-out clears the cookie, so signed out always means the landing page.
  */
+
+// Pages anyone can open while the gate is on.
+const PUBLIC_PATHS = new Set([
+  "/welcome",
+  "/login",
+  "/register",
+  "/forgot-password",
+  // Reset links from email often open on a device that hasn't been past the
+  // gate; the one-time token in the link is the check.
+  "/reset-password",
+  "/access-pending",
+  // Old links to the retired access-password screen; it forwards to /login.
+  "/preview-login",
+  "/api/preview-login",
+]);
 
 export async function middleware(request: NextRequest) {
   // If the gate isn't configured, allow all traffic
@@ -28,28 +45,7 @@ export async function middleware(request: NextRequest) {
     request.cookies.get(ACCESS_COOKIE)?.value,
   );
 
-  // Public landing page: "/" shows it to anyone without access, at the same URL
-  if (pathname === "/" && !hasAccess) {
-    return NextResponse.rewrite(new URL("/welcome", request.url));
-  }
-  if (pathname === "/welcome" || pathname.startsWith("/landing/")) {
-    return NextResponse.next();
-  }
-
-  // Password reset links from email open here, often on a device that
-  // hasn't been past the gate. The one-time token in the link is the check,
-  // and a redirect through /preview-login would drop it.
-  if (pathname === "/reset-password") {
-    return NextResponse.next();
-  }
-
-  // Allow the preview login page itself
-  if (request.nextUrl.pathname === "/preview-login") {
-    return NextResponse.next();
-  }
-
-  // Allow the preview login API route
-  if (request.nextUrl.pathname === "/api/preview-login") {
+  if (PUBLIC_PATHS.has(pathname) || pathname.startsWith("/landing/")) {
     return NextResponse.next();
   }
 
@@ -68,10 +64,12 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Redirect to preview login
-  const loginUrl = new URL("/preview-login", request.url);
-  loginUrl.searchParams.set("redirect", request.nextUrl.pathname);
-  return NextResponse.redirect(loginUrl);
+  // Signed out (or not approved yet): show the landing page, at the URL they
+  // asked for, with links to sign in or create an account. The path goes
+  // along so "Sign in" can bring them back here afterwards.
+  const headers = new Headers(request.headers);
+  headers.set("x-ds-path", pathname + request.nextUrl.search);
+  return NextResponse.rewrite(new URL("/welcome", request.url), { request: { headers } });
 }
 
 export const config = {

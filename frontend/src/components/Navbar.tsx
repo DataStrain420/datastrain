@@ -715,7 +715,11 @@ export function PublicNavActions() {
               {/* Sign out */}
               <div className="border-t py-1" style={{ borderColor: `${C.textMuted}15` }}>
                 <button
-                  onClick={() => { setProfileOpen(false); logout(); }}
+                  onClick={() => {
+                    setProfileOpen(false);
+                    // Signed out shows the landing page.
+                    void logout().then(() => { window.location.href = "/"; });
+                  }}
                   className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-red-400 transition hover:bg-white/5 hover:text-red-300"
                 >
                   <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
