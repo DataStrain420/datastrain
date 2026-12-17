@@ -41,7 +41,7 @@ export default function CoverFlowCarousel({ children }: CoverFlowCarouselProps) 
   return (
     <div
       ref={containerRef}
-      className="relative select-none overflow-visible py-4"
+      className="relative select-none overflow-x-clip overflow-y-visible py-4"
       tabIndex={0}
       style={{ outline: "none" }}
     >
