@@ -1,3 +1,4 @@
+import hashlib
 import re
 import secrets
 
@@ -9,10 +10,11 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import get_current_admin, get_current_user, hash_password
+from app.auth import get_current_admin, get_current_user
 from app.config import settings
 from app.database import get_db
 from app.models import EarlyAccessDenial, EarlyAccessPass, EarlyAccessSignup, User
+from app.services.email import send_access_on_email, send_invite_email
 from app.services.notify import notify_new_signup
 
 # Deliberately loose: one "@", a dot in the domain, no spaces. Avoids adding
@@ -157,6 +159,9 @@ async def list_early_access(
 
 class ApproveRequest(BaseModel):
     email: str = Field(max_length=320)
+    # Email them the create-account link (or "you're in" if they already
+    # have an account). Off = the admin sends the link themselves.
+    send_email: bool = True
 
     @field_validator("email")
     @classmethod
@@ -164,38 +169,108 @@ class ApproveRequest(BaseModel):
         return _normalize_email(v)
 
 
-@router.post("/approve", response_model=EarlyAccessResponse)
+class ApproveResponse(BaseModel):
+    ok: bool
+    email: str
+    has_account: bool
+    # Only for people without an account yet: the secret part of their
+    # create-account link (/register?invite=...). Shown once; approving
+    # again makes a new one and the old link stops working.
+    invite_token: str | None = None
+    # Whether an email is on its way (needs RESEND_API_KEY on the backend).
+    emailed: bool = False
+
+
+def hash_invite_token(token: str) -> str:
+    return "invite:" + hashlib.sha256(token.encode()).hexdigest()
+
+
+def invite_url(token: str) -> str:
+    return f"{settings.SITE_URL.rstrip('/')}/register?invite={token}"
+
+
+@router.post("/approve", response_model=ApproveResponse)
 async def approve_early_access(
     body: ApproveRequest,
+    background: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     _admin: dict = Depends(get_current_admin),
 ):
-    """Admin-only: let the account with this email into the site. If they
-    have no account yet, they get in once they create one with this email.
-    Approving again lifts a revoke or a denial.
+    """Admin-only: let this person in. If they have no account yet, they get
+    a create-account link (/register?invite=...), which is the only way to
+    make an account during early access. Approving again lifts a revoke or
+    a denial and, for someone without an account, makes a fresh link.
 
     Approvals live in early_access_passes (one row per email). Its
     password_hash column dates from when approval meant a personal access
-    password; it now holds the hash of a random value nobody knows, because
-    the column is NOT NULL and startup create_all can't change columns."""
+    password; it now holds the SHA-256 of the current invite token (prefixed
+    "invite:"), because startup create_all can't add or rename columns."""
+    has_account = (
+        await db.scalar(select(User.id).where(func.lower(User.email) == body.email))
+    ) is not None
+    token = None if has_account else secrets.token_urlsafe(24)
+    token_hash = hash_invite_token(token) if token else None
+
     existing = await db.scalar(select(EarlyAccessPass).where(EarlyAccessPass.email == body.email))
     if existing is None:
         db.add(
             EarlyAccessPass(
-                email=body.email, password_hash=hash_password(secrets.token_urlsafe(32))
+                email=body.email,
+                password_hash=token_hash or hash_invite_token(secrets.token_urlsafe(24)),
             )
         )
-    elif existing.revoked_at is not None:
-        existing.revoked_at = None
-        existing.created_at = _now()
+    else:
+        if token_hash:
+            existing.password_hash = token_hash
+        if existing.revoked_at is not None:
+            existing.revoked_at = None
+            existing.created_at = _now()
     # Approving someone who was denied earlier reverses the denial.
     await db.execute(delete(EarlyAccessDenial).where(EarlyAccessDenial.email == body.email))
     try:
         await db.commit()
     except IntegrityError:
-        # Approved twice at once; the other request won.
+        # Approved twice at once; the other request won and holds the link.
         await db.rollback()
-    return EarlyAccessResponse(ok=True)
+        raise HTTPException(status_code=409, detail="Approved twice at once. Please try again.")
+
+    emailed = False
+    if body.send_email:
+        if token:
+            background.add_task(send_invite_email, body.email, invite_url(token))
+        else:
+            background.add_task(send_access_on_email, body.email)
+        emailed = bool(settings.RESEND_API_KEY)
+    return ApproveResponse(
+        ok=True, email=body.email, has_account=has_account, invite_token=token, emailed=emailed
+    )
+
+
+class InviteInfo(BaseModel):
+    email: str
+
+
+async def find_invite(db: AsyncSession, token: str) -> EarlyAccessPass | None:
+    """The approval this create-account link belongs to, if it still works."""
+    if not token:
+        return None
+    p = await db.scalar(
+        select(EarlyAccessPass).where(EarlyAccessPass.password_hash == hash_invite_token(token))
+    )
+    if p is None or p.revoked_at is not None:
+        return None
+    denied = await db.scalar(select(EarlyAccessDenial.id).where(EarlyAccessDenial.email == p.email))
+    return None if denied is not None else p
+
+
+@router.get("/invite/{token}", response_model=InviteInfo)
+async def get_invite(token: str, db: AsyncSession = Depends(get_db)):
+    """Public: the email a create-account link is for, so the sign-up form
+    can fill it in. 404 if the link is wrong, replaced, or switched off."""
+    p = await find_invite(db, token)
+    if p is None:
+        raise HTTPException(status_code=404, detail="This invite link isn't valid any more")
+    return InviteInfo(email=p.email)
 
 
 class EmailOnly(BaseModel):

@@ -14,6 +14,19 @@ interface Signup {
   has_account: boolean;
 }
 
+interface ApproveResult {
+  ok: boolean;
+  email: string;
+  has_account: boolean;
+  invite_token: string | null;
+  emailed: boolean;
+}
+
+function inviteLink(token: string): string {
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://www.datastrain.co.uk";
+  return `${origin}/register?invite=${encodeURIComponent(token)}`;
+}
+
 function formatDate(s: string | null): string {
   if (!s) return "";
   // Backend times are naive UTC.
@@ -39,6 +52,9 @@ export default function AdminEarlyAccessPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [newEmail, setNewEmail] = useState("");
+  const [sendEmail, setSendEmail] = useState(true);
+  const [result, setResult] = useState<ApproveResult | null>(null);
+  const [copied, setCopied] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -55,14 +71,16 @@ export default function AdminEarlyAccessPage() {
     void load();
   }, []);
 
-  async function approve(email: string) {
+  async function approve(email: string, send = true) {
     setBusy(email);
     setActionError(null);
     try {
-      await adminFetch("/early-access/approve", {
+      const res = await adminFetch<ApproveResult>("/early-access/approve", {
         method: "POST",
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, send_email: send }),
       });
+      setResult(res);
+      setCopied(false);
       await load();
       return true;
     } catch (e) {
@@ -103,7 +121,7 @@ export default function AdminEarlyAccessPage() {
 
   async function invite(e: FormEvent) {
     e.preventDefault();
-    if (await approve(newEmail.trim())) {
+    if (await approve(newEmail.trim(), sendEmail)) {
       setNewEmail("");
     }
   }
@@ -116,13 +134,69 @@ export default function AdminEarlyAccessPage() {
       <header>
         <h2 className="text-xl font-bold text-white">Early access</h2>
         <p className="mt-1 text-sm" style={{ color: brand.textMuted }}>
-          Everyone who creates a DataStrain account (or joined the old email list) appears here.
-          Approve an account to let it into the site; turn it off again at any time. People who
-          aren&apos;t approved only see the landing page. Nobody is sent anything either way.
+          Access requests from the landing page wait here. Approving someone emails them a link to
+          create their account (accounts can only be made from that link). You can also invite
+          someone directly, or copy their link and send it yourself. Turn access off at any time:
+          people without access only see the landing page. Denying sends nothing.
         </p>
       </header>
 
       {actionError && <p className="text-sm text-red-400">{actionError}</p>}
+
+      {result && (
+        <section
+          className="space-y-3 rounded-2xl p-5"
+          style={{ backgroundColor: `${brand.primary}14`, border: `1px solid ${brand.primary}66` }}
+        >
+          <p className="text-sm font-semibold text-white">
+            {result.email} is approved.{" "}
+            {result.has_account
+              ? result.emailed
+                ? "They already have an account, and we've emailed to say they can sign in."
+                : "They already have an account and can sign in now."
+              : result.emailed
+                ? "We've emailed them this link to create their account. You can also send it yourself:"
+                : "Send them this link to create their account:"}
+          </p>
+          {result.invite_token && (
+            <div className="flex flex-wrap items-center gap-2">
+              <code
+                className="min-w-0 flex-1 break-all rounded-lg px-3 py-2 text-xs"
+                style={{ backgroundColor: brand.bgDeep, color: brand.primary }}
+              >
+                {inviteLink(result.invite_token)}
+              </code>
+              <button
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(inviteLink(result.invite_token!));
+                    setCopied(true);
+                  } catch {
+                    setCopied(false);
+                  }
+                }}
+                className="rounded-lg px-3 py-2 text-xs font-bold"
+                style={{ backgroundColor: brand.primary, color: brand.bgDeep }}
+              >
+                {copied ? "Copied" : "Copy link"}
+              </button>
+            </div>
+          )}
+          {result.invite_token && (
+            <p className="text-xs" style={{ color: brand.textMuted }}>
+              This link is shown once. &quot;Get new link&quot; on their row makes a fresh one and
+              the old one stops working.
+            </p>
+          )}
+          <button
+            onClick={() => setResult(null)}
+            className="text-xs underline"
+            style={{ color: brand.textMuted }}
+          >
+            Done
+          </button>
+        </section>
+      )}
 
       <form
         onSubmit={invite}
@@ -131,7 +205,7 @@ export default function AdminEarlyAccessPage() {
       >
         <div className="min-w-[200px] flex-1">
           <label className="mb-1 block text-xs font-semibold" style={{ color: brand.textMuted }}>
-            Approve an email ahead of time (they get in once they create an account with it)
+            Invite someone directly (they get a link to create their account)
           </label>
           <input
             type="email"
@@ -143,13 +217,22 @@ export default function AdminEarlyAccessPage() {
             style={inputStyle}
           />
         </div>
+        <label className="flex items-center gap-2 py-2 text-xs" style={{ color: brand.textMuted }}>
+          <input
+            type="checkbox"
+            checked={sendEmail}
+            onChange={(e) => setSendEmail(e.target.checked)}
+            style={{ accentColor: brand.primary }}
+          />
+          Email them the link
+        </label>
         <button
           type="submit"
           disabled={!newEmail || busy !== null}
           className="rounded-lg px-4 py-2 text-sm font-bold disabled:opacity-50"
           style={{ backgroundColor: brand.primary, color: brand.bgDeep }}
         >
-          Approve
+          Invite
         </button>
       </form>
 
@@ -186,6 +269,7 @@ export default function AdminEarlyAccessPage() {
               row={r}
               busy={busy === r.email}
               onApprove={() => approve(r.email)}
+              onNewLink={() => approve(r.email, false)}
               onRevoke={() => revoke(r.email)}
               onDeny={() => deny(r.email)}
             />
@@ -202,10 +286,12 @@ function SignupRow({
   onApprove,
   onRevoke,
   onDeny,
+  onNewLink,
 }: {
   row: Signup;
   busy: boolean;
   onApprove: () => void;
+  onNewLink: () => void;
   onRevoke: () => void;
   onDeny: () => void;
 }) {
@@ -226,7 +312,12 @@ function SignupRow({
       <div className="min-w-[200px] flex-1">
         <p className="break-all text-sm font-semibold text-white">{row.email}</p>
         <p className="text-xs" style={{ color: brand.textMuted }}>
-          {row.has_account ? "Account" : "No account yet"} · signed up {formatDate(row.created_at)}
+          {row.has_account
+            ? "Has an account"
+            : row.access === "approved"
+              ? "Invited, no account yet"
+              : "No account yet"}{" "}
+          · signed up {formatDate(row.created_at)}
           {row.last_used_at ? ` · last in ${formatDate(row.last_used_at)}` : ""}
         </p>
       </div>
@@ -245,6 +336,16 @@ function SignupRow({
             style={{ backgroundColor: brand.primary, color: brand.bgDeep }}
           >
             {row.access === null ? "Approve" : "Turn access on"}
+          </button>
+        )}
+        {row.access === "approved" && !row.has_account && (
+          <button
+            onClick={onNewLink}
+            disabled={busy}
+            className="rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+            style={{ color: brand.textMuted, border: `1px solid ${brand.textMuted}33` }}
+          >
+            Get new link
           </button>
         )}
         {row.access === "approved" && (

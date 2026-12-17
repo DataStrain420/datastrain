@@ -30,7 +30,7 @@ from app.schemas.users import (
     UserResponse,
     UserUpdate,
 )
-from app.routers.early_access import account_has_access
+from app.routers.early_access import account_has_access, find_invite
 from app.services.email import send_password_reset_email
 from app.services.notify import notify_new_signup
 from app.services.emblems import get_all_emblems_with_status
@@ -45,9 +45,26 @@ async def register(
     background: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ):
+    # During early access, accounts can only be made from a create-account
+    # link the owner sent after approving someone (/register?invite=...).
+    # The account gets the email the link was made for. Admins can always
+    # sign up, so the owner can't lock themselves out.
+    if settings.INVITE_ONLY_SIGNUP and data.email.strip().lower() not in settings.admin_email_list:
+        invite = await find_invite(db, data.invite or "")
+        if invite is None:
+            raise HTTPException(
+                status_code=403,
+                detail="DataStrain is invite-only for now. Request access on the home page "
+                "and we'll email you a link to create your account.",
+            )
+        data.email = invite.email
+
     # Check uniqueness
     existing = await db.execute(
-        select(User).where((User.email == data.email) | (User.username == data.username))
+        select(User).where(
+            (func.lower(User.email) == data.email.strip().lower())
+            | (User.username == data.username)
+        )
     )
     if existing.scalar_one_or_none():
         raise HTTPException(status_code=409, detail="Email or username already taken")

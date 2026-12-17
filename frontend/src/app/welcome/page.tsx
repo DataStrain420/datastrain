@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { headers } from "next/headers";
+import EarlyAccessForm from "./EarlyAccessForm";
 
 /**
  * Public landing page. While the site is in early access (PREVIEW_SECRET
  * set), middleware shows this page, at the URL they opened, to anyone who
  * is signed out or whose account isn't switched on yet. From here they
- * create an account (which lands in /admin/early-access for the owner to
- * approve) or sign in.
+ * request access with their email (it lands in /admin/early-access) or sign
+ * in. Accounts are only created from the link we email on approval.
  */
 
 export const metadata: Metadata = {
@@ -45,19 +46,21 @@ const FEATURES = [
   },
 ];
 
-function AccountLinks({ signIn, className = "" }: { signIn: string; className?: string }) {
+function RequestAccess({
+  source,
+  signIn,
+  className = "",
+}: {
+  source: string;
+  signIn: string;
+  className?: string;
+}) {
   return (
-    <div className={`flex flex-col items-center gap-4 ${className}`}>
-      <Link
-        href="/register"
-        className="rounded-lg px-8 py-3 text-base font-bold transition hover:opacity-90"
-        style={{ backgroundColor: GREEN, color: BG }}
-      >
-        Create your account
-      </Link>
+    <div className={`flex w-full flex-col items-center gap-4 ${className}`}>
+      <EarlyAccessForm source={source} />
       <p className="max-w-sm text-xs text-neutral-400">
-        We&apos;re letting people in a few at a time. Create an account and we&apos;ll switch it
-        on as soon as there&apos;s room.
+        We&apos;re letting people in a few at a time. Request access and we&apos;ll email you a
+        link to create your account once you&apos;re approved.
       </p>
       <p className="text-sm text-neutral-300">
         Already have an account?{" "}
@@ -128,7 +131,7 @@ export default async function WelcomePage() {
             Coming Soon
           </p>
 
-          <AccountLinks signIn={signIn} className="mt-10" />
+          <RequestAccess source="landing-hero" signIn={signIn} className="mt-10" />
         </div>
       </section>
 
@@ -167,7 +170,7 @@ export default async function WelcomePage() {
         <p className="mt-4" style={{ color: GREEN }}>
           Help us build a smarter cannabis community.
         </p>
-        <AccountLinks signIn={signIn} className="mt-10" />
+        <RequestAccess source="landing-footer" signIn={signIn} className="mt-10" />
       </section>
 
       {/* ── Footer ─────────────────────────────────────────────────── */}

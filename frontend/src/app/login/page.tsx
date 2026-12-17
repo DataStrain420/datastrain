@@ -150,8 +150,8 @@ function LoginPageInner() {
 
         <p className="mt-4 text-center text-sm" style={{ color: brand.textMuted }}>
           Don&apos;t have an account?{" "}
-          <Link href="/register" className="font-medium hover:underline" style={{ color: brand.primary }}>
-            Register
+          <Link href="/" className="font-medium hover:underline" style={{ color: brand.primary }}>
+            Request access
           </Link>
         </p>
       </div>

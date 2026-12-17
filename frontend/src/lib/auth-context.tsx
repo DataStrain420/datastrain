@@ -42,7 +42,8 @@ interface AuthContextType {
     username: string,
     email: string,
     password: string,
-    isVerified: boolean
+    isVerified: boolean,
+    invite?: string | null
   ) => Promise<boolean | null>;
   /** Signs out and removes the gate cookie; resolves once both are done. */
   logout: () => Promise<void>;
@@ -149,7 +150,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       username: string,
       email: string,
       password: string,
-      isVerified: boolean
+      isVerified: boolean,
+      invite?: string | null
     ) => {
       const res = await apiFetch<{
         access_token: string;
@@ -161,6 +163,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           email,
           password,
           is_verified: isVerified,
+          invite: invite || null,
         }),
       });
       localStorage.setItem("ds_token", res.access_token);
