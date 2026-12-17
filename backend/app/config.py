@@ -6,6 +6,12 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "dev-secret-key-change-in-production"
     FIREBASE_CREDENTIALS_PATH: str = ""
     GCS_BUCKET_NAME: str = ""
+    # Supabase Storage for uploaded photos (see services/image_service.py).
+    # Both unset = save to the local uploads/ folder (fine for dev; on Railway
+    # that disk is wiped on every deploy). Use the project's service_role key.
+    SUPABASE_URL: str = ""
+    SUPABASE_SERVICE_KEY: str = ""
+    SUPABASE_STORAGE_BUCKET: str = "uploads"
     CORS_ORIGINS: str = "http://localhost:3000"
     # Comma-separated list of Google email addresses that may access the
     # admin API. Empty by default — an empty list means NOBODY is an admin,
