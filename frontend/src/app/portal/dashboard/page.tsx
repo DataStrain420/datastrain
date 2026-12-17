@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import DisplayNameField from "@/components/DisplayNameField";
 import { apiFetch } from "@/lib/api";
 import { brand } from "@/lib/brand";
 import ProfileHeader from "@/components/ProfileHeader";
@@ -42,6 +43,7 @@ interface MeProfile {
   show_kudos: boolean;
   show_effects: boolean;
   is_admin?: boolean;
+  username_change_available_at?: string | null;
   // Rank progression
   current_status_threshold?: number;
   next_status?: string | null;
@@ -460,6 +462,7 @@ export default function PortalDashboard() {
             </button>
             <h3 className="mb-5 text-lg font-bold text-white">Edit Profile</h3>
             <div className="space-y-4">
+              <DisplayNameField profile={profile} onChanged={setProfile} />
               <div>
                 <label className="mb-1 block text-xs font-medium" style={{ color: C.textMuted }}>Bio</label>
                 <textarea
