@@ -494,57 +494,53 @@ export default function StrainCard({
             className="rounded-xl"
           />
         )}
-        {card.irradiated !== undefined && card.irradiated !== null && (
-          <span
-            className="absolute right-2 top-2 rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider backdrop-blur"
-            style={{
-              backgroundColor: "rgba(0,0,0,0.6)",
-              color: card.irradiated ? "#f59e0b" : C.primary,
-            }}
-            title={card.irradiated ? "Gamma-irradiated for microbial sterilisation" : "Not gamma-irradiated"}
-          >
-            {card.irradiated ? "Irradiated" : "Non-irradiated"}
-          </span>
-        )}
-        {card.top_condition && (
-          <span
-            className="absolute inset-x-0 bottom-0 rounded-b-xl px-3 pb-2 pt-6 text-[11px] font-semibold"
-            style={{ background: "linear-gradient(to top, rgba(0,0,0,0.85), transparent)", color: "rgba(255,255,255,0.8)" }}
-          >
-            Best for <span style={{ color: C.primary }}>{card.top_condition}</span>
-          </span>
-        )}
       </Link>
 
-      {/* ── Stat strip: Top Trumps-style type | THC | CBD ─────────── */}
-      <div
-        className="mx-4 mt-2 grid shrink-0 grid-cols-3 overflow-hidden rounded-xl"
-        style={{ backgroundColor: C.bgDeep, border: `1px solid ${C.textMuted}22` }}
-      >
-        {[
-          {
-            label: "Type",
-            value: (
-              <span className="inline-flex items-center gap-1" style={{ color: typeColor(card.strain_type) }}>
-                <StrainTypeIcon type={card.strain_type} size={13} />
-                {typeLbl}
-              </span>
-            ),
-          },
-          { label: "THC", value: <span style={{ color: C.secondary }}>{card.thc_percentage}%</span> },
-          { label: "CBD", value: <span style={{ color: C.secondary }}>{card.cbd_percentage}%</span> },
-        ].map((st, i) => (
-          <div
-            key={st.label}
-            className="flex flex-col items-center justify-center gap-1 px-1 py-2"
-            style={i > 0 ? { borderLeft: `1px solid ${C.textMuted}22` } : undefined}
+      {/* ── Stat line: type | THC | CBD on one row, then Best for ── */}
+      <div className="shrink-0 px-4 pt-2">
+        <div
+          className="grid grid-cols-3 overflow-hidden rounded-xl text-sm font-extrabold"
+          style={{ backgroundColor: C.bgDeep, border: `1px solid ${C.textMuted}22` }}
+        >
+          <span
+            className="flex items-center justify-center gap-1 truncate px-1 py-1.5"
+            style={{ color: typeColor(card.strain_type) }}
           >
-            <span className="text-[9px] font-bold uppercase tracking-widest" style={{ color: C.textMuted }}>
-              {st.label}
+            <StrainTypeIcon type={card.strain_type} size={13} />
+            {typeLbl}
+          </span>
+          {[
+            ["THC", card.thc_percentage],
+            ["CBD", card.cbd_percentage],
+          ].map(([label, val]) => (
+            <span
+              key={label as string}
+              className="flex items-baseline justify-center gap-1 truncate px-1 py-1.5"
+              style={{ borderLeft: `1px solid ${C.textMuted}22` }}
+            >
+              <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: C.textMuted }}>
+                {label}
+              </span>
+              <span style={{ color: C.secondary }}>{val}%</span>
             </span>
-            <span className="truncate text-base font-extrabold leading-none">{st.value}</span>
+          ))}
+        </div>
+        {card.top_condition && (
+          <div
+            className="mt-1.5 flex items-center justify-center gap-1.5 text-[11px] font-semibold"
+            style={{ color: C.textMuted }}
+          >
+            <span>Best for</span>
+            <Link
+              href={`/strains?condition=${encodeURIComponent(card.top_condition)}`}
+              onClick={(e) => e.stopPropagation()}
+              className="transition hover:underline"
+              style={{ color: C.primary }}
+            >
+              {card.top_condition}
+            </Link>
           </div>
-        ))}
+        )}
       </div>
 
       {/* ── Bottom info section ───────────────────────────────────── */}
@@ -662,9 +658,18 @@ export default function StrainCard({
         <span className="text-[11px] font-bold uppercase tracking-widest" style={{ color: typeColor(card.strain_type) }}>
           {typeLbl}
         </span>
-        <span className="truncate text-sm font-bold" style={{ color: back.heading }}>
+        <span className="min-w-0 flex-1 truncate text-sm font-bold" style={{ color: back.heading }}>
           · {card.strain_name}
         </span>
+        {card.irradiated !== undefined && card.irradiated !== null && (
+          <span
+            className="shrink-0 text-[10px] font-bold uppercase tracking-wider"
+            style={{ color: card.irradiated ? "#f59e0b" : C.primary }}
+            title={card.irradiated ? "Gamma-irradiated for microbial sterilisation" : "Not gamma-irradiated"}
+          >
+            {card.irradiated ? "Irradiated" : "Non-irradiated"}
+          </span>
+        )}
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col justify-evenly gap-3 px-5 py-3">
