@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { strainHref } from "@/lib/strain-url";
 import Navbar, { PublicNavActions } from "@/components/Navbar";
 import StrainCard, { CardData } from "@/components/StrainCard";
 import ReviewCard from "@/components/ReviewCard";
@@ -13,7 +12,6 @@ import Footer from "@/components/Footer";
 import { brand } from "@/lib/brand";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
-import { terpeneSummary } from "@/lib/terpenes";
 
 const C = brand;
 const REVIEWS_PER_PAGE = 10;
@@ -176,7 +174,9 @@ function RankStatsPanel({
   reviewCount,
   avgRating,
   recentRank,
+  showRank,
 }: {
+  showRank: boolean;
   rank: number;
   totalStrains: number;
   reviewCount: number;
@@ -224,7 +224,10 @@ function RankStatsPanel({
         boxShadow: `inset 0 0 0 1px ${accent}18`,
       }}
     >
-      {/* Rank hex + rank line */}
+      {/* Rank hex + rank line — hidden when the strain card sits beside
+          this panel, because the card already carries the rank hex. */}
+      {showRank && (
+      <>
       <div className="flex items-center gap-3">
         <div className="relative h-14 w-14 shrink-0">
           <svg viewBox="0 0 256 256" className="absolute inset-0 h-full w-full">
@@ -279,6 +282,8 @@ function RankStatsPanel({
 
       {/* Divider */}
       <div className="my-3 h-px w-full" style={{ backgroundColor: `${C.textMuted}22` }} />
+      </>
+      )}
 
       {/* Rating */}
       {avgRating !== null ? (
@@ -306,6 +311,14 @@ function RankStatsPanel({
           <p className="mt-1 text-xs" style={{ color: C.textMuted }}>
             {reviewCount.toLocaleString()} {reviewCount === 1 ? "review" : "reviews"}
           </p>
+          {!showRank && (
+            <span
+              className="mt-2 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold"
+              style={{ backgroundColor: `${accent}22`, color: accent }}
+            >
+              Top {percentile}% of {totalStrains.toLocaleString()} strains
+            </span>
+          )}
         </div>
       ) : (
         <div>
@@ -524,35 +537,18 @@ export default function StrainDetailPage() {
                   as "Batch BN-2026-003, an Aurora by Farm Gas". */}
               {card ? (
                 <>
+                  {/* The card beside this header already shows the strain
+                      name, grower, aliases and batch number, so they are
+                      only repeated here for screen readers and search. */}
+                  <h1 className="sr-only">
+                    {strain.name}
+                    {strain.grower_name ? ` by ${strain.grower_name}` : ""}, batch {card.batch_number}
+                  </h1>
                   <p
                     className="text-[11px] font-bold uppercase tracking-widest"
                     style={{ color: C.secondary }}
                   >
-                    Current batch
-                  </p>
-                  <h1 className="font-mono text-2xl font-extrabold text-white sm:text-3xl">
-                    {card.batch_number}
-                  </h1>
-                  <p className="mt-1 text-sm" style={{ color: C.textMuted }}>
-                    <Link
-                      href={strainHref(strain.id, strain.slug)}
-                      className="font-semibold transition hover:underline"
-                      style={{ color: C.primary }}
-                    >
-                      {strain.name}
-                    </Link>
-                    {strain.grower_name && strain.grower_id && (
-                      <>
-                        {" · by "}
-                        <Link
-                          href={`/grower/${strain.grower_id}`}
-                          className="font-semibold transition hover:underline"
-                          style={{ color: C.primary }}
-                        >
-                          {strain.grower_name}
-                        </Link>
-                      </>
-                    )}
+                    About this batch
                   </p>
                 </>
               ) : (
@@ -570,56 +566,15 @@ export default function StrainDetailPage() {
                 </>
               )}
 
-              {strain.aliases && (
+              {!card && strain.aliases && (
                 <p className="mt-1 text-xs" style={{ color: C.textMuted }}>
                   Also known as: {strain.aliases}
                 </p>
               )}
 
-              {/* Batch facts row — tested date + potency + irradiation.
-                  These change with every batch, so they belong up here
-                  with the batch identity instead of in the "chips" below. */}
-              {card && (
-                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                  {card.tested_date && (
-                    <span
-                      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium"
-                      style={{ backgroundColor: C.bgDeep, color: C.textMuted, border: `1px solid ${C.textMuted}22` }}
-                      title={`Tested ${new Date(card.tested_date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`}
-                    >
-                      <span aria-hidden>{"\u{1F5D3}\u{FE0F}"}</span>
-                      Tested {new Date(card.tested_date).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}
-                    </span>
-                  )}
-                  <span
-                    className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold"
-                    style={{ backgroundColor: `${C.primary}18`, color: C.primary, border: `1px solid ${C.primary}55` }}
-                  >
-                    THC {card.thc_percentage}%
-                  </span>
-                  <span
-                    className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold"
-                    style={{ backgroundColor: `${C.tertiary}18`, color: C.tertiary, border: `1px solid ${C.tertiary}55` }}
-                  >
-                    CBD {card.cbd_percentage}%
-                  </span>
-                  {card.irradiated !== null && card.irradiated !== undefined && (
-                    <span
-                      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium"
-                      style={{ backgroundColor: C.bgDeep, color: C.textMuted, border: `1px solid ${C.textMuted}22` }}
-                      title={card.irradiated ? "Gamma-irradiated for sterilisation" : "Not irradiated"}
-                    >
-                      <span aria-hidden>{card.irradiated ? "\u{2622}\u{FE0F}" : "\u{1F33F}"}</span>
-                      {card.irradiated ? "Irradiated" : "Non-irradiated"}
-                    </span>
-                  )}
-                </div>
-              )}
-
-            {/* Description sits directly under the byline so the reader
-                gets the strain's own words before the metadata chips and
-                the shareables cluster below. */}
-            {strain.description && (
+            {/* Description — only when there is no card, since the card's
+                back already prints it. */}
+            {!card && strain.description && (
               <p className="mt-3 text-sm leading-relaxed" style={{ color: C.textMuted }}>
                 {strain.description}
               </p>
@@ -630,6 +585,26 @@ export default function StrainDetailPage() {
                 type of medication" facts right at the top of the page
                 instead of burying them in a sidebar. */}
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+              {card?.tested_date && (
+                <span
+                  className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium"
+                  style={{ backgroundColor: C.bgDeep, color: C.textMuted, border: `1px solid ${C.textMuted}22` }}
+                  title={`Tested ${new Date(card.tested_date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`}
+                >
+                  <span aria-hidden>{"\u{1F5D3}\u{FE0F}"}</span>
+                  Tested {new Date(card.tested_date).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}
+                </span>
+              )}
+              {strain.genetics && (
+                <span
+                  className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium"
+                  style={{ backgroundColor: C.bgDeep, color: C.textMuted, border: `1px solid ${C.textMuted}22` }}
+                  title="Genetics (parent strains)"
+                >
+                  <span aria-hidden>{"\u{1F9EC}"}</span>
+                  {strain.genetics}
+                </span>
+              )}
               {strain.grower_country && (
                 <span
                   className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium"
@@ -696,6 +671,7 @@ export default function StrainDetailPage() {
                   reviewCount={stats.review_count}
                   avgRating={avg}
                   recentRank={card?.recent_rank ?? null}
+                  showRank={!card}
                 />
               );
             })()}
@@ -707,15 +683,15 @@ export default function StrainDetailPage() {
                 one glance before dropping into the batches / pharmacies /
                 reviews content further down the page. */}
 
-            {/* What people are saying + Terpene profile — side-by-side on
-                desktop so the reader gets a lightweight "vibe" (effects /
-                conditions / flavours) alongside the objective chemistry
-                (terpene bar chart, same visual language as the card back). */}
-            {((stats && stats.review_count > 0) || (card && card.top_terpenes.length > 0)) && (
-              <div className="grid flex-1 gap-4 md:grid-cols-3">
+            {/* What people are saying — effects / conditions / flavours from
+                reviews. The terpene profile and genetics used to sit beside
+                this; terpenes are on the card back and genetics is a chip
+                in the header. */}
+            {stats && stats.review_count > 0 && (
+              <div className="grid flex-1 gap-4">
                 {stats && stats.review_count > 0 && (
                   <div
-                    className="space-y-3 rounded-2xl p-5 md:col-span-2"
+                    className="space-y-3 rounded-2xl p-5"
                     style={{ backgroundColor: C.bgCard, border: `1px solid ${C.textMuted}15` }}
                   >
                     <p className="text-sm" style={{ color: C.textMuted }}>
@@ -727,53 +703,6 @@ export default function StrainDetailPage() {
                   </div>
                 )}
 
-                {card && card.top_terpenes.length > 0 && (
-                  <div
-                    className="rounded-2xl p-5 md:col-span-1"
-                    style={{ backgroundColor: C.bgCard, border: `1px solid ${C.textMuted}15` }}
-                  >
-                    <p className="mb-3 text-xs font-bold uppercase tracking-widest" style={{ color: C.textMuted }}>
-                      Terpene Profile
-                    </p>
-                    {card.top_terpenes.map((t) => (
-                      <div key={t.terpene_name} className="mb-1.5 flex items-center gap-2">
-                        <span
-                          className="w-20 shrink-0 cursor-help text-xs text-white underline decoration-dotted decoration-1 underline-offset-2"
-                          title={terpeneSummary(t.terpene_name)}
-                        >
-                          {t.terpene_name}
-                        </span>
-                        <div
-                          className="h-1.5 flex-1 rounded-full"
-                          style={{ backgroundColor: `${C.textMuted}22` }}
-                        >
-                          <div
-                            className="h-1.5 rounded-full"
-                            style={{
-                              width: `${Math.min(t.percentage * 50, 100)}%`,
-                              background: `linear-gradient(90deg, ${C.secondary}, ${C.primary})`,
-                            }}
-                          />
-                        </div>
-                        <span className="w-10 shrink-0 text-right text-xs text-white">
-                          {t.percentage}%
-                        </span>
-                      </div>
-                    ))}
-
-                    {/* Genetics sits inside the terpene card so both pieces
-                        of "what this strain is made of" live together. */}
-                    {strain.genetics && (
-                      <>
-                        <div className="my-3 h-px w-full" style={{ backgroundColor: `${C.textMuted}22` }} />
-                        <p className="mb-1 text-xs font-bold uppercase tracking-widest" style={{ color: C.textMuted }}>
-                          Genetics
-                        </p>
-                        <p className="text-sm text-white">{strain.genetics}</p>
-                      </>
-                    )}
-                  </div>
-                )}
               </div>
             )}
           </div>
