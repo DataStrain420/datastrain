@@ -69,7 +69,9 @@ export async function apiFetch<T>(
     if (typeof window !== "undefined") {
       const isAuthPage =
         window.location.pathname === "/login" ||
-        window.location.pathname === "/register";
+        window.location.pathname === "/register" ||
+        window.location.pathname === "/forgot-password" ||
+        window.location.pathname === "/reset-password";
       if (!isAuthPage) {
         // Log the 401 for debugging, but DON'T auto-redirect
         console.warn(`[apiFetch] 401 on ${path}:`, error.detail);

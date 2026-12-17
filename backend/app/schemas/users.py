@@ -15,6 +15,15 @@ class UserLogin(BaseModel):
     password: str
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(max_length=255)
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+    password: str = Field(min_length=8)
+
+
 class UserUpdate(BaseModel):
     bio: str | None = None
     slogan: str | None = None
