@@ -77,6 +77,15 @@ def generate_access_password() -> str:
     return "-".join(chars[i : i + 4] for i in range(0, 12, 4))
 
 
+def _as_generated_password(v: str) -> str | None:
+    """Rewrite a typed password in the generated K7QM-4XPA-9RTD shape:
+    upper case, spaces and dashes ignored. None if it can't be one."""
+    chars = re.sub(r"[\s-]", "", v).upper()
+    if len(chars) != 12 or any(c not in _PASS_ALPHABET for c in chars):
+        return None
+    return "-".join(chars[i : i + 4] for i in range(0, 12, 4))
+
+
 def _normalize_email(v: str) -> str:
     v = v.strip().lower()
     if not _EMAIL_RE.match(v):
@@ -233,6 +242,15 @@ async def verify_early_access(body: VerifyRequest, db: AsyncSession = Depends(ge
     password = body.password.strip()
     p = await db.scalar(select(EarlyAccessPass).where(EarlyAccessPass.email == email))
     ok = verify_password(password, p.password_hash if p else _DUMMY_HASH)
+    if not ok:
+        # Generated passwords are upper-case groups like K7QM-4XPA-9RTD.
+        # People often retype them in lower case or without the dashes
+        # (phones lower-case by default), so accept that form as well.
+        alt = _as_generated_password(password)
+        if alt is not None and alt != password:
+            # Checked against the dummy hash for unknown emails too, so the
+            # response time doesn't reveal who has a pass.
+            ok = verify_password(alt, p.password_hash if p else _DUMMY_HASH)
     if not ok or p is None or p.revoked_at is not None:
         raise HTTPException(status_code=401, detail="Incorrect email or password")
     p.last_used_at = _now()
