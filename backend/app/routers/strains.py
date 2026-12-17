@@ -10,6 +10,7 @@ import json
 from app.auth import get_current_admin, get_current_user
 from app.database import get_db
 from app.models import Batch, BatchTerpene, ConditionRating, Grower, Review, ReviewStatus, Strain, Terpene, User
+from app.services.filters import parse_approved_filter
 from app.services.slugs import resolve_strain_ref, strain_slug_map
 from app.schemas.strains import StrainCreate, StrainResponse, StrainStatsResponse, StrainUpdate, StatEntry
 
@@ -39,7 +40,7 @@ def _strain_to_response(strain: Strain, slugs: dict[int, str] | None = None) -> 
 @router.get("/", response_model=list[StrainResponse])
 async def list_strains(
     strain_type: str | None = None,
-    approved: bool | None = True,
+    approved: str | None = Query("true", description="true, false, or empty/'all' for every strain"),
     sort: str | None = None,
     effect: str | None = None,
     condition: str | None = None,
@@ -56,8 +57,9 @@ async def list_strains(
 
     if strain_type:
         query = query.where(Strain.strain_type == strain_type)
-    if approved is not None:
-        query = query.where(Strain.approved.is_(True) if approved else Strain.approved.is_(False))
+    approved_flag = parse_approved_filter(approved)
+    if approved_flag is not None:
+        query = query.where(Strain.approved.is_(True) if approved_flag else Strain.approved.is_(False))
 
     # Filter by effect — strains whose reviews mention this effect
     if effect:
