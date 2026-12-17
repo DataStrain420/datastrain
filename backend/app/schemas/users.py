@@ -8,6 +8,8 @@ class UserCreate(BaseModel):
     email: str = Field(max_length=255)
     password: str = Field(min_length=8)
     is_verified: bool = False  # prescription confirmation checkbox
+    # Create-account link token from an early-access approval email.
+    invite: str | None = Field(default=None, max_length=100)
 
 
 class UserLogin(BaseModel):

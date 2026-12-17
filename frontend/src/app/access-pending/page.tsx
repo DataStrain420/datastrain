@@ -9,8 +9,9 @@ import { brand } from "@/lib/brand";
 const C = brand;
 
 /**
- * Where a signed-in account lands while it waits for the owner to switch it
- * on in /admin/early-access. Public in middleware, like /login.
+ * Where a signed-in account lands if it doesn't have early access (not yet
+ * approved, or switched off in /admin/early-access). Public in middleware,
+ * like /login.
  */
 export default function AccessPendingPage() {
   const { user, loading, hasAccess, checkAccess, logout } = useAuth();
@@ -64,11 +65,11 @@ export default function AccessPendingPage() {
           </>
         ) : (
           <>
-            <h1 className="text-xl font-bold text-white">You&apos;re on the list</h1>
+            <h1 className="text-xl font-bold text-white">Not switched on yet</h1>
             <p className="mt-3 text-sm" style={{ color: C.textMuted }}>
-              Thanks for creating your account, {user.username}. DataStrain is in early access and
-              we&apos;re letting people in a few at a time. We&apos;ll switch on{" "}
-              <span className="text-white">{user.email}</span> as soon as there&apos;s room.
+              Hi {user.username}. DataStrain is in early access and your account (
+              <span className="text-white">{user.email}</span>) doesn&apos;t have access right now.
+              We&apos;ll email you when it does.
             </p>
             {stillWaiting && (
               <p className="mt-4 text-sm" style={{ color: "#fbbf24" }}>
