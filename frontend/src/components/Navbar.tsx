@@ -103,6 +103,41 @@ const conditionsMega = [
   { label: "Fibromyalgia", href: "/strains?condition=Fibromyalgia", icon: "\u{1FA7A}" },
 ];
 
+/* ── Section definitions shown at the left of each mega menu ──────────────── */
+
+const sectionInfo: Record<string, { title: string; definition: string; cta: { label: string; href: string } }> = {
+  strains: {
+    title: "What is a strain?",
+    definition:
+      "A strain is a specific variety of cannabis. Each one has its own mix of cannabinoids, like THC and CBD, and terpenes, which shape its aroma, flavour and how it may make you feel.",
+    cta: { label: "Explore all strains", href: "/strains" },
+  },
+  growers: {
+    title: "What is a grower?",
+    definition:
+      "Growers, also called licensed producers, are the companies that cultivate, test and package medical cannabis. Most flower prescribed in the UK comes from licensed growers here and abroad.",
+    cta: { label: "Explore all growers", href: "/growers" },
+  },
+  pharmacies: {
+    title: "What is a pharmacy?",
+    definition:
+      "Specialist pharmacies dispense medical cannabis. Once a clinic sends your prescription, the pharmacy checks it, then dispenses your medicine and usually delivers it to your door.",
+    cta: { label: "Explore all pharmacies", href: "/pharmacies" },
+  },
+  clinics: {
+    title: "What is a clinic?",
+    definition:
+      "A medical cannabis clinic is where a specialist doctor reviews your medical history and decides whether cannabis-based medicine is right for you. If it is, they write your prescription and manage your ongoing treatment.",
+    cta: { label: "Explore all clinics", href: "/clinics" },
+  },
+  conditions: {
+    title: "What are conditions?",
+    definition:
+      "Conditions are the health issues patients are being treated for. In the UK, medical cannabis is usually considered once conventional treatments haven't helped. Pick one to see strains patients with it have reviewed.",
+    cta: { label: "Explore all strains", href: "/strains" },
+  },
+};
+
 /* ── Mega menu column helper ───────────────────────────────────────────────── */
 
 function MegaColumn({ title, items, onNavigate }: { title: string; items: { label: string; href: string; icon: string }[]; onNavigate: (href: string) => void }) {
@@ -128,6 +163,30 @@ function MegaColumn({ title, items, onNavigate }: { title: string; items: { labe
   );
 }
 
+/* ── Mega menu intro (definition + link) ───────────────────────────────────── */
+
+function MegaIntro({ section, onNavigate }: { section: keyof typeof sectionInfo; onNavigate: (href: string) => void }) {
+  const info = sectionInfo[section];
+  return (
+    <div
+      className="w-72 shrink-0 rounded-xl border p-4"
+      style={{ borderColor: `${C.secondary}22`, backgroundColor: `${C.secondary}0d` }}
+    >
+      <p className="mb-2 text-sm font-semibold text-white">{info.title}</p>
+      <p className="mb-3 text-sm leading-relaxed" style={{ color: C.textMuted }}>
+        {info.definition}
+      </p>
+      <button
+        onClick={() => onNavigate(info.cta.href)}
+        className="text-sm font-semibold transition hover:brightness-125"
+        style={{ color: C.primary }}
+      >
+        {info.cta.label} &rarr;
+      </button>
+    </div>
+  );
+}
+
 /* ── Mobile accordion section ──────────────────────────────────────────────── */
 
 function MobileNavSection({
@@ -136,8 +195,10 @@ function MobileNavSection({
   onToggle,
   items,
   onNavigate,
+  definition,
 }: {
   title: string;
+  definition?: string;
   expanded: boolean;
   onToggle: () => void;
   items: { label: string; href: string; icon: string }[];
@@ -159,6 +220,11 @@ function MobileNavSection({
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
         </svg>
       </button>
+      {expanded && definition && (
+        <p className="mb-2 px-2 text-sm leading-relaxed" style={{ color: C.textMuted }}>
+          {definition}
+        </p>
+      )}
       {expanded && (
         <div className="grid grid-cols-2 gap-0.5 pb-3">
           {items.map((item) => (
@@ -380,6 +446,7 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
 
             <MobileNavSection
               title="Strains"
+              definition={sectionInfo.strains.definition}
               expanded={openMenu === "strains"}
               onToggle={() => toggleMenu("strains")}
               items={[...strainsMega.featured, ...strainsMega.byType, ...strainsMega.byEffect, ...strainsMega.byCondition]}
@@ -387,6 +454,7 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
             />
             <MobileNavSection
               title="Growers"
+              definition={sectionInfo.growers.definition}
               expanded={openMenu === "growers"}
               onToggle={() => toggleMenu("growers")}
               items={[...growersMega.featured, ...growersMega.byRegion]}
@@ -394,6 +462,7 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
             />
             <MobileNavSection
               title="Pharmacies"
+              definition={sectionInfo.pharmacies.definition}
               expanded={openMenu === "pharmacies"}
               onToggle={() => toggleMenu("pharmacies")}
               items={[...pharmaciesMega.featured, ...pharmaciesMega.byLocation]}
@@ -401,6 +470,7 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
             />
             <MobileNavSection
               title="Clinics"
+              definition={sectionInfo.clinics.definition}
               expanded={openMenu === "clinics"}
               onToggle={() => toggleMenu("clinics")}
               items={[...clinicsMega.featured, ...clinicsMega.byLocation]}
@@ -408,6 +478,7 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
             />
             <MobileNavSection
               title="Conditions"
+              definition={sectionInfo.conditions.definition}
               expanded={openMenu === "conditions"}
               onToggle={() => toggleMenu("conditions")}
               items={conditionsMega}
@@ -425,11 +496,14 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
           className="absolute left-0 right-0 z-40 hidden border-b shadow-2xl lg:block"
           style={{ backgroundColor: C.bgCard, borderColor: `${C.textMuted}15` }}
         >
-          <div className="mx-auto grid max-w-7xl grid-cols-4 gap-8 px-8 py-6">
+          <div className="mx-auto flex max-w-7xl gap-8 px-8 py-6">
+            <MegaIntro section="strains" onNavigate={navigateTo} />
+            <div className="grid flex-1 grid-cols-4 gap-8">
             <MegaColumn title="Featured" items={strainsMega.featured} onNavigate={navigateTo} />
             <MegaColumn title="By Type" items={strainsMega.byType} onNavigate={navigateTo} />
             <MegaColumn title="By Effect" items={strainsMega.byEffect} onNavigate={navigateTo} />
             <MegaColumn title="By Condition" items={strainsMega.byCondition} onNavigate={navigateTo} />
+            </div>
           </div>
         </div>
       )}
@@ -440,9 +514,12 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
           className="absolute left-0 right-0 z-40 hidden border-b shadow-2xl lg:block"
           style={{ backgroundColor: C.bgCard, borderColor: `${C.textMuted}15` }}
         >
-          <div className="mx-auto grid max-w-7xl grid-cols-2 gap-8 px-8 py-6">
+          <div className="mx-auto flex max-w-7xl gap-8 px-8 py-6">
+            <MegaIntro section="growers" onNavigate={navigateTo} />
+            <div className="grid flex-1 grid-cols-2 gap-8">
             <MegaColumn title="Featured" items={growersMega.featured} onNavigate={navigateTo} />
             <MegaColumn title="By Region" items={growersMega.byRegion} onNavigate={navigateTo} />
+            </div>
           </div>
         </div>
       )}
@@ -453,9 +530,12 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
           className="absolute left-0 right-0 z-40 hidden border-b shadow-2xl lg:block"
           style={{ backgroundColor: C.bgCard, borderColor: `${C.textMuted}15` }}
         >
-          <div className="mx-auto grid max-w-7xl grid-cols-2 gap-8 px-8 py-6">
+          <div className="mx-auto flex max-w-7xl gap-8 px-8 py-6">
+            <MegaIntro section="pharmacies" onNavigate={navigateTo} />
+            <div className="grid flex-1 grid-cols-2 gap-8">
             <MegaColumn title="Featured" items={pharmaciesMega.featured} onNavigate={navigateTo} />
             <MegaColumn title="By Location" items={pharmaciesMega.byLocation} onNavigate={navigateTo} />
+            </div>
           </div>
         </div>
       )}
@@ -466,9 +546,12 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
           className="absolute left-0 right-0 z-40 hidden border-b shadow-2xl lg:block"
           style={{ backgroundColor: C.bgCard, borderColor: `${C.textMuted}15` }}
         >
-          <div className="mx-auto grid max-w-7xl grid-cols-2 gap-8 px-8 py-6">
+          <div className="mx-auto flex max-w-7xl gap-8 px-8 py-6">
+            <MegaIntro section="clinics" onNavigate={navigateTo} />
+            <div className="grid flex-1 grid-cols-2 gap-8">
             <MegaColumn title="Featured" items={clinicsMega.featured} onNavigate={navigateTo} />
             <MegaColumn title="By Location" items={clinicsMega.byLocation} onNavigate={navigateTo} />
+            </div>
           </div>
         </div>
       )}
@@ -479,11 +562,13 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
           className="absolute left-0 right-0 z-40 hidden border-b shadow-2xl lg:block"
           style={{ backgroundColor: C.bgCard, borderColor: `${C.textMuted}15` }}
         >
-          <div className="mx-auto max-w-7xl px-8 py-6">
+          <div className="mx-auto flex max-w-7xl gap-8 px-8 py-6">
+            <MegaIntro section="conditions" onNavigate={navigateTo} />
+            <div className="flex-1">
             <p className="mb-3 text-xs font-semibold uppercase tracking-wider" style={{ color: C.textMuted }}>
               Browse by Condition
             </p>
-            <div className="grid grid-cols-4 gap-1">
+            <div className="grid grid-cols-3 gap-1">
               {conditionsMega.map((item) => (
                 <button
                   key={item.href}
@@ -495,6 +580,7 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
                   {item.label}
                 </button>
               ))}
+            </div>
             </div>
           </div>
         </div>
