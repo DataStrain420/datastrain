@@ -257,7 +257,6 @@ function RankStatsPanel({
       style={{
         backgroundColor: C.bgDeep,
         border: `1px solid ${C.primary}44`,
-        boxShadow: `0 0 0 1px ${C.primary}14, 0 8px 24px -12px ${C.primary}55`,
       }}
     >
       {/* Rank hex + rank line — hidden when the strain card sits beside
@@ -584,7 +583,7 @@ export default function StrainDetailPage() {
 
           <div className="flex min-w-0 flex-1 flex-col gap-4">
           <header
-            className="flex flex-wrap items-start justify-between gap-4 rounded-2xl px-6 py-5"
+            className="flex flex-wrap items-start justify-between gap-6 rounded-2xl px-6 py-5 sm:gap-10"
             style={{ backgroundColor: C.bgCard, border: `1px solid ${C.textMuted}15` }}
           >
             <div className="min-w-0 flex-1 basis-full sm:basis-0">
