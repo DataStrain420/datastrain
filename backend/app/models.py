@@ -593,3 +593,19 @@ class EarlyAccessSignup(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now()
     )
+
+
+class EarlyAccessPass(Base):
+    """Personal access password the owner gave an approved early-access
+    sign-up. Lets that person past the site's preview gate so they can
+    create an account. A separate table (not columns on
+    early_access_signups) because startup create_all only adds new tables."""
+
+    __tablename__ = "early_access_passes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False, index=True)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

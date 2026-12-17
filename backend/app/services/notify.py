@@ -19,6 +19,8 @@ logger = logging.getLogger("datastrain.notify")
 
 async def notify_new_signup(email: str, source: str | None) -> None:
     text = f"New DataStrain early-access sign-up: {email}" + (f" (from {source})" if source else "")
+    approve_url = settings.SITE_URL.rstrip("/") + "/admin/early-access"
+    text += f"\nApprove and give them a password: {approve_url}"
     async with httpx.AsyncClient(timeout=10) as client:
         if settings.SIGNUP_WEBHOOK_URL:
             url = settings.SIGNUP_WEBHOOK_URL

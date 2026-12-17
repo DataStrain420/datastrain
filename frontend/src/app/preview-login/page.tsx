@@ -20,29 +20,44 @@ export default function PreviewLoginPage() {
 }
 
 function PreviewLoginInner() {
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirect = searchParams.get("redirect") || "/";
+  const rawRedirect = searchParams.get("redirect") || "/";
+  // Only same-site paths, so ?redirect= can't bounce people off-site.
+  const redirect =
+    rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") ? rawRedirect : "/";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
-    setError(false);
+    setError(null);
 
     const res = await fetch("/api/preview-login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password }),
+      body: JSON.stringify({ email, password }),
     });
 
     if (res.ok) {
-      router.push(redirect);
+      const data = await res.json().catch(() => ({}));
+      // Newly approved members land on sign-up with their email filled in.
+      const next =
+        data.kind === "invite" && redirect === "/"
+          ? `/register?email=${encodeURIComponent(email.trim().toLowerCase())}`
+          : redirect;
+      router.push(next);
       router.refresh();
     } else {
-      setError(true);
+      const data = await res.json().catch(() => ({}));
+      setError(
+        res.status === 401
+          ? "That email and password don't match. Please check and try again."
+          : data.error || "Something went wrong. Please try again.",
+      );
       setLoading(false);
     }
   }
@@ -73,15 +88,17 @@ function PreviewLoginInner() {
 
         <h1 className="mb-2 text-lg font-bold text-white">Early Access</h1>
         <p className="mb-6 text-sm" style={{ color: C.textMuted }}>
-          DataStrain is open to early-access members. Enter your access password to continue.
+          DataStrain is open to early-access members. Enter the email you signed up with and the
+          access password we sent you.
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <input
-            type="password"
-            value={password}
-            onChange={(e) => { setPassword(e.target.value); setError(false); }}
-            placeholder="Enter access password"
+            type="email"
+            value={email}
+            onChange={(e) => { setEmail(e.target.value); setError(null); }}
+            placeholder="Your email"
+            autoComplete="email"
             className="w-full rounded-lg px-4 py-3 text-sm text-white outline-none"
             style={{
               backgroundColor: C.bgDeep,
@@ -89,10 +106,20 @@ function PreviewLoginInner() {
             }}
             autoFocus
           />
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => { setPassword(e.target.value); setError(null); }}
+            placeholder="Enter access password"
+            className="w-full rounded-lg px-4 py-3 text-sm text-white outline-none"
+            style={{
+              backgroundColor: C.bgDeep,
+              border: `1px solid ${error ? "#f87171" : `${C.textMuted}33`}`,
+            }}
+            autoComplete="current-password"
+          />
 
-          {error && (
-            <p className="text-sm text-red-400">Incorrect password. Please try again.</p>
-          )}
+          {error && <p className="text-sm text-red-400">{error}</p>}
 
           <button
             type="submit"

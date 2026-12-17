@@ -28,7 +28,8 @@ function RegisterPageInner() {
   const params = useSearchParams();
   const redirect = safeRedirect(params.get("redirect"));
   const [username, setUsername] = useState("");
-  const [email, setEmail] = useState("");
+  // Approved early-access members arrive with ?email= from the access screen.
+  const [email, setEmail] = useState(params.get("email") || "");
   const [password, setPassword] = useState("");
   const [isVerified, setIsVerified] = useState(false);
   const [error, setError] = useState("");
