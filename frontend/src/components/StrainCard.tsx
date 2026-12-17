@@ -8,7 +8,7 @@ import { useState, useCallback, useEffect } from "react";
 import { brand } from "@/lib/brand";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
-import { terpeneSummary } from "@/lib/terpenes";
+import { TERPENES, terpeneSummary } from "@/lib/terpenes";
 
 interface TerpeneData {
   terpene_name: string;
@@ -55,7 +55,7 @@ export interface CardData {
 
 const C = brand;
 
-import StrainTypeIcon, { typeLabel } from "@/components/StrainTypeIcon";
+import StrainTypeIcon, { typeColor, typeLabel } from "@/components/StrainTypeIcon";
 import StrainImagePlaceholder from "@/components/StrainImagePlaceholder";
 
 type RankTier = "legendary" | "rare" | "standard" | "common";
@@ -658,18 +658,26 @@ export default function StrainCard({
         ...cardBorderStyles,
       }}
     >
-      <div className="px-5 pt-5">
-        <h3 className="text-lg font-extrabold" style={{ color: back.heading }}>{card.strain_name}</h3>
-        <p
-          className={clsx("mt-0.5 font-mono text-xs", isHolo && "font-semibold")}
-          style={{ color: back.body }}
-        >
-          Batch: {card.batch_number}
-        </p>
-        {/* Batch history — surfaces the previous sibling batch's rating
-            so patients can see if the grower is improving on this
-            strain or slipping. Only renders when both batches actually
-            have ratings, otherwise the delta is meaningless. */}
+      {/* Type band — a slim strip in the strain-type colour. Keeps the
+          name for the flip view (where the front isn't visible) without
+          repeating the batch number the front already prints. */}
+      <div
+        className="flex items-center gap-2 px-5 py-2.5"
+        style={{ backgroundColor: `${typeColor(card.strain_type)}1f`, borderBottom: `1px solid ${typeColor(card.strain_type)}33` }}
+      >
+        <StrainTypeIcon type={card.strain_type} size={14} />
+        <span className="text-[11px] font-bold uppercase tracking-widest" style={{ color: typeColor(card.strain_type) }}>
+          {typeLbl}
+        </span>
+        <span className="truncate text-sm font-bold" style={{ color: back.heading }}>
+          · {card.strain_name}
+        </span>
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col justify-evenly gap-3 px-5 py-3">
+        {/* Batch history — previous sibling batch's rating, so patients
+            can see if the grower is improving on this strain. Only when
+            both batches have ratings. */}
         {(() => {
           const ratings = [
             card.avg_appearance_rating,
@@ -689,9 +697,9 @@ export default function StrainCard({
                 ? { icon: "↓", label: "Declining", color: "#f87171" }
                 : { icon: "→", label: "Steady", color: back.body };
           return (
-            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
               <span style={{ color: back.body }}>
-                Prev <span className="font-mono">{card.previous_batch_number}</span>: <b style={{ color: back.heading }}>{prev.toFixed(1)}</b>
+                Prev batch <span className="font-mono">{card.previous_batch_number}</span>: <b style={{ color: back.heading }}>{prev.toFixed(1)}</b>
               </span>
               <span className="font-semibold" style={{ color: trend.color }}>
                 {trend.icon} {trend.label}
@@ -699,142 +707,98 @@ export default function StrainCard({
             </div>
           );
         })()}
+
+        {/* Description — hidden when it's the stock seed text, which says
+            nothing a patient can use. */}
+        {card.strain_description && !/^premium medical cannabis strain by /i.test(card.strain_description.trim()) && (
+          <p className="line-clamp-3 text-xs leading-relaxed" style={{ color: back.body }}>
+            {card.strain_description}
+          </p>
+        )}
+
+        {/* Rank tiles — Top Trumps style: big number, small label. */}
+        {(() => {
+          const tiles: { key: string; label: string; rank: number | null | undefined; sub: string; color: string; href?: string }[] = [];
+          if (card.recent_rank) tiles.push({ key: "recent", label: "30-day rank", rank: card.recent_rank, sub: "All strains", color: C.primary });
+          if (card.top_condition) tiles.push({ key: "condition", label: "Condition", rank: card.top_condition_rank, sub: card.top_condition, color: C.accent, href: `/strains?condition=${encodeURIComponent(card.top_condition)}` });
+          if (card.top_effect) tiles.push({ key: "effect", label: "Effect", rank: card.top_effect_rank, sub: card.top_effect, color: "#f9cf58", href: `/strains?effect=${encodeURIComponent(card.top_effect)}` });
+          if (card.top_flavour_label) tiles.push({ key: "flavour", label: "Flavour", rank: card.top_flavour_rank, sub: card.top_flavour_label, color: C.tertiary, href: `/strains?effect=${encodeURIComponent(card.top_flavour_label)}` });
+          if (tiles.length === 0) return null;
+          return (
+            <div className="grid grid-cols-2 gap-2">
+              {tiles.map((t) => {
+                const inner = (
+                  <>
+                    <span className="text-[9px] font-bold uppercase tracking-widest" style={{ color: back.label }}>
+                      {t.label}
+                    </span>
+                    <span className="mt-0.5 text-xl font-black leading-none" style={{ color: t.color }}>
+                      {t.rank ? `#${t.rank}` : "–"}
+                    </span>
+                    <span className="mt-1 truncate text-[11px] font-semibold" style={{ color: back.heading }}>
+                      {t.sub}
+                    </span>
+                  </>
+                );
+                const cls = "flex min-w-0 flex-col rounded-xl px-3 py-2 transition";
+                const style = { backgroundColor: `${t.color}10`, border: `1px solid ${t.color}33` };
+                return t.href ? (
+                  <Link key={t.key} href={t.href} onClick={(e) => e.stopPropagation()} className={clsx(cls, "hover:brightness-125")} style={style}>
+                    {inner}
+                  </Link>
+                ) : (
+                  <div key={t.key} className={cls} style={style}>
+                    {inner}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
+
+        {/* Terpenes — name, aroma word and share; bars scaled to the
+            dominant terpene so the profile's shape is visible. */}
+        {card.top_terpenes.length > 0 && (() => {
+          const maxT = Math.max(...card.top_terpenes.map((t) => t.percentage), 0.01);
+          const total = card.top_terpenes.reduce((sum, t) => sum + t.percentage, 0);
+          return (
+            <div>
+              <div className="mb-1.5 flex items-baseline justify-between">
+                <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: back.label }}>
+                  Terpenes
+                </p>
+                <p className="text-[10px]" style={{ color: back.body }}>
+                  Top {card.top_terpenes.length}: <b style={{ color: back.heading }}>{total.toFixed(2)}%</b>
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                {card.top_terpenes.map((t) => {
+                  const aroma = TERPENES[t.terpene_name]?.aroma.split(",")[0]?.trim().toLowerCase();
+                  return (
+                    <div key={t.terpene_name} title={terpeneSummary(t.terpene_name)}>
+                      <div className="flex items-baseline justify-between gap-2 text-xs">
+                        <span className="truncate" style={{ color: back.heading }}>
+                          {t.terpene_name}
+                          {aroma && <span style={{ color: back.body }}> · {aroma}</span>}
+                        </span>
+                        <span className="shrink-0 tabular-nums" style={{ color: back.body }}>{t.percentage}%</span>
+                      </div>
+                      <div className="mt-1 h-1.5 rounded-full" style={{ backgroundColor: back.terpTrack }}>
+                        <div
+                          className="h-1.5 rounded-full"
+                          style={{ width: `${(t.percentage / maxT) * 100}%`, background: back.terpFill }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
-      {card.strain_description && (
-        <p
-          className={clsx(
-            "mt-3 line-clamp-3 px-5 text-xs leading-relaxed",
-            isHolo && "font-medium",
-          )}
-          style={{ color: back.body }}
-        >
-          {card.strain_description}
-        </p>
-      )}
-
-      {/* Trait rank pills — condition / effect / flavour / 30-day */}
-      {(card.recent_rank || card.top_condition || card.top_effect || card.top_flavour_label) && (
-        <div className="mt-3 flex flex-col gap-1.5 px-5">
-          {card.recent_rank && (
-            <div
-              className="flex items-center gap-2 rounded-lg px-3 py-1.5"
-              style={{ backgroundColor: back.pillBg ?? `${C.primary}10` }}
-            >
-              <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: back.label }}>30-Day Rank</span>
-              <span
-                className="ml-auto rounded px-1.5 py-0.5 text-xs font-black"
-                style={{
-                  backgroundColor: back.badgeBg ?? `${C.primary}22`,
-                  color: back.badgeText ?? C.primary,
-                }}
-              >
-                #{card.recent_rank}
-              </span>
-            </div>
-          )}
-          {card.top_condition && (
-            <Link
-              href={`/strains?condition=${encodeURIComponent(card.top_condition)}`}
-              onClick={(e) => e.stopPropagation()}
-              className="flex items-center gap-2 rounded-lg px-3 py-1.5 transition hover:brightness-125"
-              style={{ backgroundColor: back.pillBg ?? `${C.success}10` }}
-            >
-              <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: back.label }}>Condition Rank</span>
-              <span
-                className={clsx("ml-auto flex items-center gap-1.5 text-xs", isHolo ? "font-bold" : "font-semibold")}
-                style={{ color: back.value ?? C.accent }}
-              >
-                {card.top_condition}
-                {card.top_condition_rank && (
-                  <span className="rounded px-1 py-0.5 text-[9px] font-black" style={{ backgroundColor: back.badgeBg ?? `${C.accent}22`, color: back.badgeText ?? C.accent }}>
-                    #{card.top_condition_rank}
-                  </span>
-                )}
-              </span>
-            </Link>
-          )}
-          {card.top_effect && (
-            <Link
-              href={`/strains?effect=${encodeURIComponent(card.top_effect)}`}
-              onClick={(e) => e.stopPropagation()}
-              className="flex items-center gap-2 rounded-lg px-3 py-1.5 transition hover:brightness-125"
-              style={{ backgroundColor: back.pillBg ?? `#f9cf5808` }}
-            >
-              <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: back.label }}>Effect Rank</span>
-              <span
-                className={clsx("ml-auto flex items-center gap-1.5 text-xs", isHolo ? "font-bold" : "font-semibold")}
-                style={{ color: back.value ?? "#f9cf58" }}
-              >
-                {card.top_effect}
-                {card.top_effect_rank && (
-                  <span className="rounded px-1 py-0.5 text-[9px] font-black" style={{ backgroundColor: back.badgeBg ?? "#f9cf5822", color: back.badgeText ?? "#f9cf58" }}>
-                    #{card.top_effect_rank}
-                  </span>
-                )}
-              </span>
-            </Link>
-          )}
-          {card.top_flavour_label && (
-            <Link
-              href={`/strains?effect=${encodeURIComponent(card.top_flavour_label)}`}
-              onClick={(e) => e.stopPropagation()}
-              className="flex items-center gap-2 rounded-lg px-3 py-1.5 transition hover:brightness-125"
-              style={{ backgroundColor: back.pillBg ?? `${C.tertiary}08` }}
-            >
-              <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: back.label }}>Flavour Rank</span>
-              <span
-                className={clsx("ml-auto flex items-center gap-1.5 text-xs", isHolo ? "font-bold" : "font-semibold")}
-                style={{ color: back.value ?? C.tertiary }}
-              >
-                {card.top_flavour_label}
-                {card.top_flavour_rank && (
-                  <span className="rounded px-1 py-0.5 text-[9px] font-black" style={{ backgroundColor: back.badgeBg ?? `${C.tertiary}22`, color: back.badgeText ?? C.tertiary }}>
-                    #{card.top_flavour_rank}
-                  </span>
-                )}
-              </span>
-            </Link>
-          )}
-        </div>
-      )}
-
-      {/* Terpene profile */}
-      {card.top_terpenes.length > 0 && (
-        <div className="mt-4 px-5">
-          <p className="mb-2 text-xs font-bold uppercase tracking-widest" style={{ color: back.label }}>
-            Terpene Profile
-          </p>
-          {card.top_terpenes.map((t) => (
-            <div key={t.terpene_name} className="mb-1.5 flex items-center gap-2">
-              <span
-                className={clsx("w-20 cursor-help text-xs underline decoration-dotted decoration-1 underline-offset-2", isHolo && "font-semibold")}
-                style={{ color: back.body }}
-                title={terpeneSummary(t.terpene_name)}
-              >
-                {t.terpene_name}
-              </span>
-              <div className="h-1.5 flex-1 rounded-full" style={{ backgroundColor: back.terpTrack }}>
-                <div
-                  className="h-1.5 rounded-full"
-                  style={{
-                    width: `${Math.min(t.percentage * 50, 100)}%`,
-                    background: back.terpFill,
-                  }}
-                />
-              </div>
-              <span
-                className={clsx("w-10 text-right text-xs", isHolo && "font-bold")}
-                style={{ color: back.body }}
-              >
-                {t.percentage}%
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div className="mt-auto px-5 pb-5 pt-4">
+      <div className="px-5 pb-5">
         {/* Already on the strain page when both sides are shown. */}
         {!bothSides && (
           <Link
