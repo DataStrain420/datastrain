@@ -66,7 +66,7 @@ async def send_password_reset_email(to: str, username: str, reset_url: str, minu
 async def send_invite_email(to: str, url: str) -> None:
     """Early access approved, no account yet: the create-account link."""
     text = (
-        "Good news: your DataStrain early access request has been approved.\n\n"
+        "Good news: you've been given early access to DataStrain.\n\n"
         "Create your account here:\n\n"
         f"{url}\n\n"
         "The link is just for you, so please don't share it.\n\n"
@@ -78,10 +78,10 @@ async def send_invite_email(to: str, url: str) -> None:
         text,
         _render_email(
             title="Create your DataStrain account",
-            preheader="Your early access request has been approved.",
+            preheader="You've been given early access to DataStrain.",
             heading="You're in",
             paragraphs=[
-                "Good news: your DataStrain early access request has been approved.",
+                "Good news: you've been given early access to DataStrain.",
                 "Tap the button below to create your account.",
             ],
             button="Create your account",
