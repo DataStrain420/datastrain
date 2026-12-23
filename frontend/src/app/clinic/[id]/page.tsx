@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import PageTitle from "@/components/PageTitle";
 import Navbar, { PublicNavActions } from "@/components/Navbar";
@@ -201,6 +202,13 @@ export default function ClinicProfilePage() {
             <p className="text-sm leading-relaxed text-white">{clinic.description}</p>
           </div>
         )}
+
+        <p className="mt-6 text-sm" style={{ color: brand.textMuted }}>
+          Looking for fees?{" "}
+          <Link href="/clinic-chooser" className="font-semibold hover:underline" style={{ color: brand.secondary }}>
+            Compare what clinics charge
+          </Link>
+        </p>
       </main>
 
       <Footer />

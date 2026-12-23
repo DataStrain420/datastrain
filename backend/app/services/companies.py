@@ -1,8 +1,8 @@
 """What the site may show about a grower, pharmacy or clinic.
 
 Contact details were first filled in from seed.py, not by the companies, so
-phone numbers, addresses and the Verified badge stay hidden until an admin
-records that the company has confirmed them (Admin > Companies).
+phone numbers, addresses, clinic fees, CQC links and the Verified badge stay
+hidden until an admin records that the company has confirmed them (Admin > Companies).
 """
 
 from pydantic import BaseModel
@@ -16,6 +16,8 @@ UNCONFIRMED_HIDDEN_FIELDS = (
     "address_country",
     "location",
     "consultation_style",  # clinics: says where in-person appointments are held
+    "consultation_fee_gbp",  # clinics: most stored fees didn't match the clinic's own site
+    "cqc_report_url",
 )
 
 

@@ -1,7 +1,7 @@
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,7 +23,13 @@ _FIELDS = {
         "address_country",
     ),
     "pharmacy": ("website", "location"),
-    "clinic": ("website", "location", "consultation_style"),
+    "clinic": (
+        "website",
+        "location",
+        "consultation_style",
+        "consultation_fee_gbp",
+        "cqc_report_url",
+    ),
 }
 
 
@@ -36,6 +42,14 @@ class CompanyDetails(BaseModel):
     address_country: str | None = Field(default=None, max_length=100)
     location: str | None = Field(default=None, max_length=300)
     consultation_style: str | None = Field(default=None, max_length=200)
+    consultation_fee_gbp: int | None = Field(default=None, ge=0, le=10000)
+    cqc_report_url: str | None = Field(default=None, max_length=500, pattern=r"^\s*(https?://.*)?$")
+
+    @field_validator("consultation_fee_gbp", mode="before")
+    @classmethod
+    def _blank_fee(cls, value):
+        # The admin form sends text, and an empty box means "no fee".
+        return None if value == "" else value
 
 
 class CompanyResponse(BaseModel):
@@ -43,7 +57,7 @@ class CompanyResponse(BaseModel):
     id: int
     name: str
     confirmed: bool
-    details: dict[str, str | None]
+    details: dict[str, str | int | None]
 
 
 def _to_response(kind: Kind, company, confirmed: bool) -> CompanyResponse:
@@ -94,7 +108,8 @@ async def confirm_company(
     for field, value in data.model_dump(exclude_unset=True).items():
         if field not in _FIELDS[kind]:
             continue
-        value = (value or "").strip() or None
+        if isinstance(value, str):
+            value = value.strip() or None
         if field == "location" and value is None:
             raise HTTPException(status_code=422, detail="Location is needed")
         setattr(company, field, value)

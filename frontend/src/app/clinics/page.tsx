@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import Navbar, { PublicNavActions } from "@/components/Navbar";
 import ClinicCard from "@/components/ClinicCard";
@@ -11,8 +12,6 @@ import { apiFetch } from "@/lib/api";
 function buildTitle(params: URLSearchParams): string {
   const verified = params.get("verified");
   const location = params.get("location");
-  const sort = params.get("sort");
-  if (sort === "cheapest") return "Most Affordable Clinics";
   if (verified === "true") return "Verified Clinics";
   if (location) return `Clinics — ${location}`;
   return "UK Medical Cannabis Clinics";
@@ -67,7 +66,10 @@ function ClinicsContent() {
     <>
       <h1 className="mb-2 text-3xl font-extrabold text-white">{title}</h1>
       <p className="mb-8 text-sm" style={{ color: brand.textMuted }}>
-        Specialist clinics issuing UK private prescriptions for medical cannabis.
+        Specialist clinics issuing UK private prescriptions for medical cannabis.{" "}
+        <Link href="/clinic-chooser" className="font-semibold hover:underline" style={{ color: brand.secondary }}>
+          Compare what they charge
+        </Link>
       </p>
 
       {loading ? (

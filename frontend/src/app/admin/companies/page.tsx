@@ -13,7 +13,7 @@ interface Company {
   id: number;
   name: string;
   confirmed: boolean;
-  details: Record<string, string | null>;
+  details: Record<string, string | number | null>;
 }
 
 const KIND_TITLES: Record<Kind, string> = {
@@ -31,6 +31,8 @@ const FIELD_LABELS: Record<string, string> = {
   address_country: "Country",
   location: "Location",
   consultation_style: "How appointments work",
+  consultation_fee_gbp: "First appointment fee (whole pounds)",
+  cqc_report_url: "CQC report link",
 };
 
 function CompanyRow({ company, onChange }: { company: Company; onChange: (c: Company) => void }) {
@@ -92,6 +94,8 @@ function CompanyRow({ company, onChange }: { company: Company; onChange: (c: Com
                 <input
                   value={form[field] ?? ""}
                   required={field === "location"}
+                  type={field === "consultation_fee_gbp" ? "number" : "text"}
+                  min={0}
                   onChange={(e) => setForm({ ...form, [field]: e.target.value })}
                   className="mt-1 w-full rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2"
                   style={{ backgroundColor: C.bgDeep, border: `1px solid ${C.textMuted}33` }}
@@ -148,8 +152,8 @@ export default function AdminCompaniesPage() {
       <header>
         <h2 className="text-xl font-bold text-white">Companies</h2>
         <p className="mt-1 text-sm" style={{ color: C.textMuted }}>
-          Patients see a company&apos;s phone number, address and Verified badge only after you mark
-          its details as confirmed. Check them with the company first.
+          Patients see a company&apos;s phone number, address, clinic fee, CQC link and Verified badge
+          only after you mark its details as confirmed. Check them with the company first.
         </p>
       </header>
       {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
