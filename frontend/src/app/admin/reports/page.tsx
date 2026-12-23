@@ -1,5 +1,6 @@
 "use client";
 
+import { BACKEND_ORIGIN } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { adminFetch } from "@/lib/admin-api";
 import { brand } from "@/lib/brand";
@@ -59,7 +60,7 @@ function formatDate(s: string): string {
 }
 
 function resolveImageUrl(url: string): string {
-  const apiBase = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001/api/v1").replace(/\/api\/v1\/?$/, "");
+  const apiBase = BACKEND_ORIGIN;
   return url.startsWith("http") ? url : `${apiBase}${url}`;
 }
 

@@ -10,6 +10,7 @@ from collections import deque
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
+from app.config import settings
 from app.routers.early_access import _normalize_email
 from app.services.email import send_contact_message
 
@@ -49,6 +50,8 @@ class ContactResponse(BaseModel):
 
 @router.post("", response_model=ContactResponse)
 async def send_contact(body: ContactRequest):
+    if settings.DEMO_MODE:
+        raise HTTPException(status_code=400, detail="The demo doesn't send messages. Leave the demo to contact us.")
     if body.extra:
         return ContactResponse(ok=True)
 

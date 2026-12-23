@@ -1,4 +1,7 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001/api/v1";
+import { IS_DEMO, TOKEN_KEY, demoKey, restartDemo } from "./demo";
+
+const LIVE_API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001/api/v1";
+const API_URL = IS_DEMO ? LIVE_API_URL.replace(/\/api\/v1\/?$/, "/demo/api/v1") : LIVE_API_URL;
 
 /** FastAPI returns 422 `detail` as an array of {loc, msg, type, ...}. Flatten
  * it into a human message like "effect_duration_hours: Input should be
@@ -30,12 +33,18 @@ function formatApiError(err: unknown): string {
   return "";
 }
 
+/** In the demo, a 401 means it has cleared itself. Start it again and wait for
+ * the page to reload, so no page treats it as being signed out. */
+async function demoStillRunning(res: Response): Promise<void> {
+  if (IS_DEMO && res.status === 401 && (await restartDemo())) await new Promise(() => {});
+}
+
 export async function apiFetch<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
   const token =
-    typeof window !== "undefined" ? localStorage.getItem("ds_token") : null;
+    typeof window !== "undefined" ? localStorage.getItem(TOKEN_KEY) : null;
 
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
@@ -44,6 +53,7 @@ export async function apiFetch<T>(
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
   }
+  if (IS_DEMO) headers["X-Demo-Key"] = demoKey();
 
   // Don't set Content-Type for FormData (browser sets it with boundary)
   if (!(options.body instanceof FormData) && !headers["Content-Type"]) {
@@ -61,6 +71,8 @@ export async function apiFetch<T>(
     console.error(`[apiFetch] Network error on ${path}:`, err);
     throw new Error("Cannot connect to server. Is the backend running?");
   }
+
+  await demoStillRunning(res);
 
   if (res.status === 401) {
     const error = await res.json().catch(() => ({ detail: "Unauthorized" }));
@@ -98,12 +110,13 @@ export async function apiFetchWithMeta<T>(
   options: RequestInit = {}
 ): Promise<{ data: T; total: number | null }> {
   const token =
-    typeof window !== "undefined" ? localStorage.getItem("ds_token") : null;
+    typeof window !== "undefined" ? localStorage.getItem(TOKEN_KEY) : null;
 
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
+  if (IS_DEMO) headers["X-Demo-Key"] = demoKey();
   if (!(options.body instanceof FormData) && !headers["Content-Type"]) {
     headers["Content-Type"] = "application/json";
   }
@@ -116,6 +129,8 @@ export async function apiFetchWithMeta<T>(
     throw new Error("Cannot connect to server. Is the backend running?");
   }
 
+  await demoStillRunning(res);
+
   if (!res.ok) {
     const error = await res.json().catch(() => ({ detail: "Request failed" }));
     throw new Error(formatApiError(error) || `HTTP ${res.status}`);
@@ -127,7 +142,7 @@ export async function apiFetchWithMeta<T>(
   return { data, total: Number.isFinite(total as number) ? total : null };
 }
 
-const BACKEND_ORIGIN = API_URL.replace(/\/api\/v1\/?$/, "");
+export const BACKEND_ORIGIN = API_URL.replace(/\/api\/v1\/?$/, "");
 
 /** Uploaded files (review photos, avatars) are stored as "/uploads/..." paths
  * on the backend. Turn those into a full URL on the API host so they load

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Roboto } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
+import DemoBar from "@/components/DemoBar";
 import QuickReport from "@/components/QuickReport";
 
 const roboto = Roboto({
@@ -36,6 +37,7 @@ export default function RootLayout({
         style={{ backgroundColor: "#14181b" }}
       >
         <AuthProvider>
+          <DemoBar />
           {children}
           <QuickReport />
         </AuthProvider>

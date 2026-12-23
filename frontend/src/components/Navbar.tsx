@@ -1,5 +1,6 @@
 "use client";
 
+import { BACKEND_ORIGIN } from "@/lib/api";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -308,7 +309,7 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
   return (
     <header
       ref={navRef}
-      className="sticky top-0 z-50 border-b backdrop-blur"
+      className="sticky top-[var(--demo-bar,0px)] z-50 border-b backdrop-blur"
       style={{
         backgroundColor: `${C.bgCard}ee`,
         borderColor: `${C.secondary}18`,
@@ -649,7 +650,7 @@ function resolveAvatarUrl(url: string | null | undefined): string | null {
   if (!url) return null;
   if (url.startsWith("http")) return url;
   // Relative path like /uploads/... — prepend API base
-  const base = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001/api/v1").replace(/\/api\/v1\/?$/, "");
+  const base = BACKEND_ORIGIN;
   return `${base}${url}`;
 }
 

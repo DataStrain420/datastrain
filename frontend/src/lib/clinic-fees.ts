@@ -43,7 +43,8 @@ export interface FeeOption {
 
 export interface ChooserClinic {
   name: string;
-  feesUrl: string;
+  /** Left out only for the demo's invented clinics. */
+  feesUrl?: string;
   /** Its site offers in-person appointments. */
   inPerson?: boolean;
   options: FeeOption[];
@@ -253,6 +254,55 @@ export const CHOOSER_CLINICS: ChooserClinic[] = [
   },
 ];
 
+/** Invented clinics for the business demo, matching backend/app/services/demo_seed.py. */
+export const DEMO_CLINICS: ChooserClinic[] = [
+  {
+    name: "Larkhollow Clinic",
+    inPerson: true,
+    options: [
+      {
+        name: "Pay as you go",
+        payment: "no-subscription",
+        lines: [line("First appointment", 6000), line("Follow-ups", 3500, FOLLOW_UPS), line("Repeat prescriptions", 1000, REPEATS)],
+      },
+      {
+        name: "Veterans",
+        payment: "no-subscription",
+        groups: VETERAN,
+        lines: [line("First appointment", 0), line("Follow-ups", 2000, FOLLOW_UPS)],
+      },
+    ],
+  },
+  {
+    name: "Wrenfield Clinic",
+    options: [
+      {
+        name: "Monthly plan",
+        payment: "subscription",
+        lines: [line("Monthly plan, with appointments and repeats", 2000, MONTHS)],
+      },
+    ],
+  },
+  {
+    name: "Fernmoor Clinic",
+    inPerson: true,
+    options: [
+      {
+        name: "Standard",
+        payment: "no-subscription",
+        only: "new",
+        lines: [line("First appointment", 9500), line("Follow-ups", 4500, FOLLOW_UPS)],
+      },
+      {
+        name: "Changing clinic",
+        payment: "no-subscription",
+        only: "moving",
+        lines: [line("Transfer appointment", 0), line("Follow-ups", 4500, FOLLOW_UPS)],
+      },
+    ],
+  },
+];
+
 export interface Answers {
   patient: "new" | "moving";
   groups: Group[];
@@ -271,13 +321,13 @@ export interface Match {
 const yearCost = (o: FeeOption) => o.lines.reduce((sum, l) => sum + l.pence * l.times, 0);
 
 /** Each clinic that fits, with its cheapest option for these answers, cheapest clinic first. */
-export function chooseClinics(answers: Answers): Match[] {
+export function chooseClinics(answers: Answers, clinics = CHOOSER_CLINICS): Match[] {
   const compare =
     answers.sort === "year"
       ? (a: Match, b: Match) => a.year - b.year || a.start - b.start
       : (a: Match, b: Match) => a.start - b.start || a.year - b.year;
 
-  return CHOOSER_CLINICS.filter((clinic) => !answers.inPerson || clinic.inPerson)
+  return clinics.filter((clinic) => !answers.inPerson || clinic.inPerson)
     .flatMap((clinic) => {
       const matches = clinic.options
         .filter(
