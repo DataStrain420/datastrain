@@ -133,7 +133,7 @@ export default function ReviewStepOne({ onSuccess, onCancel }: ReviewStepOneProp
       setBatchError("");
       try {
         const results = await apiFetch<BatchResult[]>(
-          `/batches/?grower_id=${growerId}&approved=true&limit=50`
+          `/batches/?grower_id=${growerId}&approved=true&batch_number=${encodeURIComponent(batchNumber.trim())}&limit=5`
         );
         const match = results.find(
           (b) => b.batch_number.toLowerCase() === batchNumber.trim().toLowerCase()
