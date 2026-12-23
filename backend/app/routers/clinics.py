@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models import Clinic
 from app.schemas.clinics import ClinicResponse
+from app.services.companies import public_company
 
 router = APIRouter(prefix="/clinics", tags=["clinics"])
 
@@ -21,9 +22,10 @@ async def list_clinics(
     query = select(Clinic)
 
     if location:
-        query = query.where(Clinic.location.ilike(f"%{location}%"))
+        # Unconfirmed locations are hidden, so they mustn't be searchable either.
+        query = query.where(Clinic.location.ilike(f"%{location}%"), Clinic.confirmed.is_(True))
     if verified is not None:
-        query = query.where(Clinic.verified.is_(verified))
+        query = query.where(Clinic.confirmed.is_(verified))
 
     if sort == "newest":
         query = query.order_by(Clinic.created_at.desc())
@@ -34,7 +36,7 @@ async def list_clinics(
 
     query = query.offset(skip).limit(limit)
     result = await db.execute(query)
-    return [ClinicResponse.model_validate(c) for c in result.scalars().all()]
+    return [public_company(ClinicResponse, c) for c in result.scalars().all()]
 
 
 @router.get("/{clinic_id}", response_model=ClinicResponse)
@@ -42,4 +44,4 @@ async def get_clinic(clinic_id: int, db: AsyncSession = Depends(get_db)):
     clinic = await db.get(Clinic, clinic_id)
     if not clinic:
         raise HTTPException(status_code=404, detail="Clinic not found")
-    return ClinicResponse.model_validate(clinic)
+    return public_company(ClinicResponse, clinic)

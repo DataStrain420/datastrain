@@ -11,7 +11,7 @@ import { apiFetch } from "@/lib/api";
 interface Clinic {
   id: number;
   name: string;
-  location: string;
+  location: string | null;
   website: string | null;
   logo_url: string | null;
   description: string | null;
@@ -102,9 +102,11 @@ export default function ClinicProfilePage() {
                 </span>
               )}
             </div>
-            <p className="mt-1 text-sm" style={{ color: brand.textMuted }}>
-              {clinic.location}
-            </p>
+            {clinic.location && (
+              <p className="mt-1 text-sm" style={{ color: brand.textMuted }}>
+                {clinic.location}
+              </p>
+            )}
             {clinic.website && (
               <a
                 href={clinic.website}

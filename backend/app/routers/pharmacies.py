@@ -6,6 +6,7 @@ from app.auth import get_current_admin
 from app.database import get_db
 from app.models import Pharmacy
 from app.schemas.pharmacies import PharmacyCreate, PharmacyResponse
+from app.services.companies import public_company
 
 router = APIRouter(prefix="/pharmacies", tags=["pharmacies"])
 
@@ -23,9 +24,10 @@ async def list_pharmacies(
     query = select(Pharmacy)
 
     if location:
-        query = query.where(Pharmacy.location.ilike(f"%{location}%"))
+        # Unconfirmed locations are hidden, so they mustn't be searchable either.
+        query = query.where(Pharmacy.location.ilike(f"%{location}%"), Pharmacy.confirmed.is_(True))
     if verified is not None:
-        query = query.where(Pharmacy.verified.is_(verified))
+        query = query.where(Pharmacy.confirmed.is_(verified))
     if is_active is not None:
         query = query.where(Pharmacy.is_active.is_(is_active))
 
@@ -36,7 +38,7 @@ async def list_pharmacies(
 
     query = query.offset(skip).limit(limit)
     result = await db.execute(query)
-    return [PharmacyResponse.model_validate(p) for p in result.scalars().all()]
+    return [public_company(PharmacyResponse, p) for p in result.scalars().all()]
 
 
 @router.get("/{pharmacy_id}", response_model=PharmacyResponse)
@@ -44,7 +46,7 @@ async def get_pharmacy(pharmacy_id: int, db: AsyncSession = Depends(get_db)):
     pharmacy = await db.get(Pharmacy, pharmacy_id)
     if not pharmacy:
         raise HTTPException(status_code=404, detail="Pharmacy not found")
-    return PharmacyResponse.model_validate(pharmacy)
+    return public_company(PharmacyResponse, pharmacy)
 
 
 @router.post("/", response_model=PharmacyResponse, status_code=201)
@@ -66,4 +68,4 @@ async def create_pharmacy(
     db.add(pharmacy)
     await db.flush()
     await db.refresh(pharmacy)
-    return PharmacyResponse.model_validate(pharmacy)
+    return public_company(PharmacyResponse, pharmacy)

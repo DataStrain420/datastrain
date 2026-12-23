@@ -95,7 +95,7 @@ async def health_db():
 
 # ─── Routers ──────────────────────────────────────────────────────────────────
 
-from app.routers import admin, batches, clinics, contact, early_access, growers, library, pharmacies, reports, reviews, search, stats, strains, users  # noqa: E402
+from app.routers import admin, batches, clinics, companies, contact, early_access, growers, library, pharmacies, reports, reviews, search, stats, strains, users  # noqa: E402
 
 app.include_router(users.router, prefix="/api/v1")
 app.include_router(strains.router, prefix="/api/v1")
@@ -106,6 +106,7 @@ app.include_router(pharmacies.router, prefix="/api/v1")
 app.include_router(clinics.router, prefix="/api/v1")
 app.include_router(library.router, prefix="/api/v1")
 app.include_router(admin.router, prefix="/api/v1")
+app.include_router(companies.router, prefix="/api/v1")
 app.include_router(search.router, prefix="/api/v1")
 app.include_router(stats.router, prefix="/api/v1")
 app.include_router(reports.router, prefix="/api/v1")

@@ -9,7 +9,7 @@ const C = brand;
 interface Pharmacy {
   id: number;
   name: string;
-  location: string;
+  location: string | null;
   is_active: boolean;
 }
 
@@ -118,7 +118,7 @@ export default function AdminPharmaciesPage() {
               {pharmacies.map((p) => (
                 <tr key={p.id} style={{ borderTop: `1px solid ${C.textMuted}15` }}>
                   <td className="px-4 py-3 font-semibold text-white">{p.name}</td>
-                  <td className="px-4 py-3" style={{ color: C.textMuted }}>{p.location}</td>
+                  <td className="px-4 py-3" style={{ color: C.textMuted }}>{p.location ?? "Not confirmed"}</td>
                   <td className="px-4 py-3">
                     <span
                       className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"

@@ -6,7 +6,7 @@ import { brand } from "@/lib/brand";
 interface PharmacyCardProps {
   id: number;
   name: string;
-  location: string;
+  location: string | null;
   verified: boolean;
   logoUrl?: string | null;
 }
@@ -31,7 +31,7 @@ export default function PharmacyCard({ id, name, location, verified, logoUrl }: 
         <img src={displayLogo} alt={name} className="h-full w-full object-cover" />
       </div>
       <p className="mb-1 text-sm font-semibold text-white">{name}</p>
-      <p className="text-xs" style={{ color: brand.textMuted }}>{location}</p>
+      {location && <p className="text-xs" style={{ color: brand.textMuted }}>{location}</p>}
       {verified && (
         <span
           className="mt-2 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider"

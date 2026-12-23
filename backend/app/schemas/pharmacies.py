@@ -17,7 +17,7 @@ class PharmacyCreate(BaseModel):
 class PharmacyResponse(BaseModel):
     id: int
     name: str
-    location: str
+    location: str | None  # blank until the company confirms it
     website: str | None
     logo_url: str | None
     description: str | None
