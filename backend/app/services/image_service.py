@@ -20,7 +20,7 @@ from app.config import settings
 
 logger = logging.getLogger("datastrain.uploads")
 
-UPLOADS_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "uploads")
+UPLOADS_DIR = settings.UPLOADS_DIR or os.path.join(os.path.dirname(__file__), "..", "..", "uploads")
 
 _CONTENT_TYPES = {
     ".jpg": "image/jpeg",

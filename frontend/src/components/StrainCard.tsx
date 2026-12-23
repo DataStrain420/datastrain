@@ -6,7 +6,7 @@ import { strainHref } from "@/lib/strain-url";
 import { useRouter } from "next/navigation";
 import { useState, useCallback, useEffect } from "react";
 import { brand } from "@/lib/brand";
-import { apiFetch } from "@/lib/api";
+import { BACKEND_ORIGIN, apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { TERPENES, terpeneSummary } from "@/lib/terpenes";
 
@@ -481,7 +481,7 @@ export default function StrainCard({
             src={
               card.strain_image_url.startsWith("http") || card.strain_image_url.startsWith("/images/")
                 ? card.strain_image_url
-                : `${(process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001/api/v1").replace(/\/api\/v1\/?$/, "")}${card.strain_image_url}`
+                : `${BACKEND_ORIGIN}${card.strain_image_url}`
             }
             alt={card.strain_name}
             className="h-full w-full rounded-xl object-cover"

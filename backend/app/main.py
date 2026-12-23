@@ -10,6 +10,8 @@ from fastapi.staticfiles import StaticFiles
 from app.config import settings
 from app.database import Base, engine
 from app.services import demo_data  # noqa: F401  (registers the demo-data filter)
+from app.services.demo_server import demo_server
+from app.services.image_service import UPLOADS_DIR
 
 
 logger = logging.getLogger("datastrain")
@@ -30,6 +32,10 @@ async def lifespan(app: FastAPI):
                 await conn.run_sync(Base.metadata.create_all)
         except Exception:
             logger.exception("Startup create_all failed; continuing without it")
+    if settings.DEMO_MODE:
+        from app.services.demo_seed import seed_demo
+
+        await seed_demo()
     # One-off (idempotent) rewrite of older review words, e.g. "Chill" ->
     # "Relaxed", so the strain filters find every review.
     try:
@@ -41,6 +47,7 @@ async def lifespan(app: FastAPI):
     except Exception:
         logger.exception("Startup word normalization failed; continuing without it")
     yield
+    await demo_server.stop()
 
 
 app = FastAPI(
@@ -62,9 +69,8 @@ app.add_middleware(
 )
 
 # Serve uploaded images in dev
-uploads_dir = os.path.join(os.path.dirname(__file__), "..", "uploads")
-os.makedirs(uploads_dir, exist_ok=True)
-app.mount("/uploads", StaticFiles(directory=uploads_dir), name="uploads")
+os.makedirs(UPLOADS_DIR, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
 
 
 # ─── Health check ─────────────────────────────────────────────────────────────
@@ -95,7 +101,7 @@ async def health_db():
 
 # ─── Routers ──────────────────────────────────────────────────────────────────
 
-from app.routers import admin, batches, clinics, companies, contact, early_access, gear, growers, library, pharmacies, reports, reviews, search, stats, strains, users  # noqa: E402
+from app.routers import admin, batches, clinics, companies, contact, demo, early_access, gear, growers, library, pharmacies, reports, reviews, search, stats, strains, users  # noqa: E402
 
 app.include_router(users.router, prefix="/api/v1")
 app.include_router(strains.router, prefix="/api/v1")
@@ -113,3 +119,9 @@ app.include_router(reports.router, prefix="/api/v1")
 app.include_router(early_access.router, prefix="/api/v1")
 app.include_router(contact.router, prefix="/api/v1")
 app.include_router(gear.router, prefix="/api/v1")
+
+if settings.DEMO_MODE:
+    app.include_router(demo.visitors_router, prefix="/api/v1")
+elif settings.DEMO_ENABLED:
+    app.include_router(demo.router, prefix="/api/v1")
+    app.include_router(demo.proxy_router)

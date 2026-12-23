@@ -1,14 +1,13 @@
 "use client";
 
+import { BACKEND_ORIGIN } from "@/lib/api";
 import { brand } from "@/lib/brand";
 import { useState } from "react";
 
 /** Resolve avatar URLs — backend-relative paths need the API host prefix */
 function resolveAvatarUrl(url: string): string {
   if (url.startsWith("/uploads/")) {
-    const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001/api/v1";
-    // Strip /api/v1 to get the host
-    return apiBase.replace(/\/api\/v1$/, "") + url;
+    return BACKEND_ORIGIN + url;
   }
   return url;
 }

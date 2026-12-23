@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { brand } from "@/lib/brand";
-import { apiFetch } from "@/lib/api";
+import { useIsDemo } from "@/lib/demo";
+import { BACKEND_ORIGIN, apiFetch } from "@/lib/api";
 
 const C = brand;
 
@@ -39,6 +40,7 @@ interface UploadedImage {
  */
 export default function QuickReport() {
   const pathname = usePathname();
+  const isDemo = useIsDemo();
   const [open, setOpen] = useState(false);
 
   const [reportType, setReportType] = useState<ReportType>("bug");
@@ -161,6 +163,9 @@ export default function QuickReport() {
     }
     setSubmitting(false);
   }
+
+  // Reports made in the demo would be thrown away with it.
+  if (isDemo) return null;
 
   return (
     <>
@@ -323,7 +328,7 @@ export default function QuickReport() {
               {images.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {images.map((img, i) => {
-                    const apiBase = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001/api/v1").replace(/\/api\/v1\/?$/, "");
+                    const apiBase = BACKEND_ORIGIN;
                     const src = img.url.startsWith("http") ? img.url : `${apiBase}${img.url}`;
                     return (
                       <div key={i} className="relative">

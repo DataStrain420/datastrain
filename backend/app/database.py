@@ -25,6 +25,9 @@ def _build_engine():
          uuid-suffixed name on every call, so even unavoidable PREPAREs
          never collide with anything pgBouncer has seen before.
     """
+    if settings.DEMO_MODE and not settings.is_sqlite:
+        raise RuntimeError("DEMO_MODE only runs on its own throwaway SQLite database")
+
     if settings.is_sqlite:
         return create_async_engine(
             settings.DATABASE_URL,

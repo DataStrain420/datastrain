@@ -5,11 +5,13 @@ import Link from "next/link";
 import Navbar, { PublicNavActions } from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { brand } from "@/lib/brand";
+import { useIsDemo } from "@/lib/demo";
 import {
   type Answers,
   type Group,
   type Match,
   CHOOSER_CLINICS,
+  DEMO_CLINICS,
   FEES_CHECKED,
   FEES_STALE_AFTER_DAYS,
   chooseClinics,
@@ -156,7 +158,7 @@ function ResultCard({ match }: { match: Match }) {
           {option.note}
         </p>
       )}
-      <a
+      {clinic.feesUrl && <a
         href={clinic.feesUrl}
         target="_blank"
         rel="noopener noreferrer"
@@ -164,7 +166,7 @@ function ResultCard({ match }: { match: Match }) {
         style={{ color: C.secondary }}
       >
         See {clinic.name} fees on its own site
-      </a>
+      </a>}
     </li>
   );
 }
@@ -174,7 +176,8 @@ export default function ClinicChooserPage() {
   // the URL, browser storage and the API.
   const [answers, setAnswers] = useState<Answers>(START);
   const [stale, setStale] = useState(false);
-  const matches = chooseClinics(answers);
+  const isDemo = useIsDemo();
+  const matches = chooseClinics(answers, isDemo ? DEMO_CLINICS : CHOOSER_CLINICS);
 
   useEffect(() => {
     const days = (Date.now() - new Date(FEES_CHECKED).getTime()) / 86_400_000;
@@ -284,7 +287,7 @@ export default function ClinicChooserPage() {
               out every month.
             </p>
 
-            {stale && (
+            {stale && !isDemo && (
               <p
                 role="status"
                 className="mb-4 rounded-lg px-4 py-3 text-sm text-white"
@@ -318,11 +321,11 @@ export default function ClinicChooserPage() {
             )}
 
             <div className="mt-6 space-y-2 text-sm leading-relaxed" style={{ color: C.textMuted }}>
-              <p>
+              {isDemo ? <p>These clinics and fees are made up for the demo.</p> : <p>
                 We took these fees from each clinic&rsquo;s own website on {checkedOn}. The clinics
                 haven&rsquo;t confirmed them to us. We compare the {CHOOSER_CLINICS.length} clinics whose
                 fees we could find there, and the order depends only on cost and your answers.
-              </p>
+              </p>}
               <p>
                 This compares cost, not quality of care, and it isn&rsquo;t medical advice. A specialist
                 doctor decides whether treatment is right for you. Read{" "}

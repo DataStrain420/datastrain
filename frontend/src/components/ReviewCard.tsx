@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { strainHref } from "@/lib/strain-url";
 import { brand } from "@/lib/brand";
-import { apiFetch, mediaUrl } from "@/lib/api";
+import { BACKEND_ORIGIN, apiFetch, mediaUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { getTier } from "@/lib/ranks";
 import StrainImagePlaceholder from "@/components/StrainImagePlaceholder";
@@ -81,7 +81,7 @@ export function ReviewerAvatar({
   const [errored, setErrored] = useState(false);
   const resolved = avatarUrl && !errored ? (
     avatarUrl.startsWith("/uploads/")
-      ? `${(process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001/api/v1").replace(/\/api\/v1\/?$/, "")}${avatarUrl}`
+      ? `${BACKEND_ORIGIN}${avatarUrl}`
       : avatarUrl
   ) : null;
 
@@ -280,7 +280,7 @@ export default function ReviewCard({
       .then((c) => {
         if (c.strain_type) setStrainType(c.strain_type);
         if (!c.strain_image_url) return;
-        const apiBase = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001/api/v1").replace(/\/api\/v1\/?$/, "");
+        const apiBase = BACKEND_ORIGIN;
         const url = c.strain_image_url.startsWith("http") || c.strain_image_url.startsWith("/images/")
           ? c.strain_image_url
           : `${apiBase}${c.strain_image_url}`;

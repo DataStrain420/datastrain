@@ -39,6 +39,14 @@ class Settings(BaseSettings):
     # Show the made-up batches and reviews from seed.py. Unset = only on local
     # SQLite. See services/demo_data.py.
     SHOW_DEMO_DATA: bool | None = None
+    # The business demo (see services/demo_server.py). DEMO_ENABLED=false on the
+    # live backend turns it off.
+    DEMO_ENABLED: bool = True
+    # Set only by demo_server.py on the separate demo process it starts. Fills an
+    # empty throwaway database with invented data. Never set it by hand.
+    DEMO_MODE: bool = False
+    # Folder for uploads kept on local disk. Empty = backend/uploads.
+    UPLOADS_DIR: str = ""
     # Public site address, used for links in sign-up pings and reset emails.
     SITE_URL: str = "https://www.datastrain.co.uk"
 

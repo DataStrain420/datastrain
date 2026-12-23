@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { DEMO_COOKIE, isDemoCookie } from "@/lib/demo-cookie";
 import { ACCESS_COOKIE, hasPreviewAccess, previewSecret } from "@/lib/preview-access";
 
 /**
@@ -35,11 +36,37 @@ const PUBLIC_PATHS = new Set([
   "/privacy",
   "/terms",
   "/disclaimer",
+  // The business demo: the page checks the link, then sets the demo cookie.
+  "/demo",
+  "/api/demo",
 ]);
 
+// Real-site pages that make no sense in the demo. Signing in there would send
+// a real password to the demo.
+const NOT_IN_DEMO = /^\/(login|register|forgot-password|reset-password|access-pending|preview-login|welcome|admin)(\/|$)/;
+
 export async function middleware(request: NextRequest) {
-  // If the gate isn't configured, allow all traffic
   const secret = previewSecret();
+  const demoCookie = request.cookies.get(DEMO_COOKIE)?.value;
+  if (demoCookie === undefined) return liveSite(request, secret);
+
+  if (!(await isDemoCookie(secret, demoCookie))) {
+    // The demo link ran out: back to the real site.
+    const response = await liveSite(request, secret);
+    response.cookies.delete(DEMO_COOKIE);
+    return response;
+  }
+  const { pathname, search } = request.nextUrl;
+  if (NOT_IN_DEMO.test(pathname)) {
+    const url = new URL("/demo", request.url);
+    url.searchParams.set("next", pathname + search);
+    return NextResponse.redirect(url);
+  }
+  return NextResponse.next();
+}
+
+async function liveSite(request: NextRequest, secret: string): Promise<NextResponse> {
+  // If the gate isn't configured, allow all traffic
   if (!secret) {
     return NextResponse.next();
   }

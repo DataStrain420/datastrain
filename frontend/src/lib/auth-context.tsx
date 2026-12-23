@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { apiFetch } from "./api";
+import { IS_DEMO, TOKEN_KEY, USER_KEY, leaveDemo, restartDemo } from "./demo";
 
 interface UserData {
   id: number;
@@ -64,13 +65,13 @@ const AuthContext = createContext<AuthContextType>({
 
 function getStoredToken(): string | null {
   if (typeof window === "undefined") return null;
-  return localStorage.getItem("ds_token");
+  return localStorage.getItem(TOKEN_KEY);
 }
 
 function getStoredUser(): UserData | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = localStorage.getItem("ds_user");
+    const raw = localStorage.getItem(USER_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -104,6 +105,7 @@ function isExpired(token: string): boolean {
  * when it is, and clears it when it isn't. null if it couldn't be checked.
  */
 async function syncAccess(token: string): Promise<boolean | null> {
+  if (IS_DEMO) return true; // the demo cookie is the way in, and this login isn't a real one
   try {
     const res = await fetch("/api/preview-login", {
       method: "POST",
@@ -130,11 +132,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // has been switched off, removes it.
   useEffect(() => {
     let stored = getStoredToken();
+    if (IS_DEMO && (!stored || isExpired(stored))) {
+      void restartDemo().then((ok) => {
+        if (!ok) setLoading(false);
+      });
+      return;
+    }
     if (stored && isExpired(stored)) {
       // Batch data needs a live login, so an expired one would show empty
       // pages. Ask them to sign in again and bring them back here.
-      localStorage.removeItem("ds_token");
-      localStorage.removeItem("ds_user");
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
       stored = null;
       const { pathname, search } = window.location;
       if (!SIGNED_OUT_PAGES.includes(pathname)) {
@@ -169,8 +177,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       method: "POST",
       body: JSON.stringify({ email, password }),
     });
-    localStorage.setItem("ds_token", res.access_token);
-    localStorage.setItem("ds_user", JSON.stringify(res.user));
+    localStorage.setItem(TOKEN_KEY, res.access_token);
+    localStorage.setItem(USER_KEY, JSON.stringify(res.user));
     setToken(res.access_token);
     setUser(res.user);
     const ok = await syncAccess(res.access_token);
@@ -199,8 +207,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           invite: invite || null,
         }),
       });
-      localStorage.setItem("ds_token", res.access_token);
-      localStorage.setItem("ds_user", JSON.stringify(res.user));
+      localStorage.setItem(TOKEN_KEY, res.access_token);
+      localStorage.setItem(USER_KEY, JSON.stringify(res.user));
       setToken(res.access_token);
       setUser(res.user);
       const ok = await syncAccess(res.access_token);
@@ -213,7 +221,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshUser = useCallback(async () => {
     try {
       const fresh = await apiFetch<UserData>("/users/me");
-      localStorage.setItem("ds_user", JSON.stringify(fresh));
+      localStorage.setItem(USER_KEY, JSON.stringify(fresh));
       setUser(fresh);
     } catch {
       // silently fail — user will see stale data
@@ -221,8 +229,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
-    localStorage.removeItem("ds_token");
-    localStorage.removeItem("ds_user");
+    if (IS_DEMO) {
+      // Signing out of the demo leaves it. The real login is untouched.
+      await leaveDemo();
+      return;
+    }
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
     setToken(null);
     setUser(null);
     setHasAccess(null);

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { IS_DEMO } from "@/lib/demo";
 import { useAuth } from "@/lib/auth-context";
 import DisplayNameField from "@/components/DisplayNameField";
 import { apiFetch } from "@/lib/api";
@@ -155,6 +156,11 @@ export default function PortalDashboard() {
         // but their JWT is still cached in localStorage.
         p = await apiFetch<MeProfile>("/users/me");
       } catch (err) {
+        if (IS_DEMO) {
+          // Signing out would throw them out of the demo.
+          router.push("/");
+          return;
+        }
         console.warn("[dashboard] /users/me failed, clearing stale auth:", err);
         await logout();
         router.push("/login");
