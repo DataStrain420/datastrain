@@ -204,10 +204,11 @@ export default function AdminEarlyAccessPage() {
         style={{ backgroundColor: brand.bgCard, border: `1px solid ${brand.textMuted}15` }}
       >
         <div className="min-w-[200px] flex-1">
-          <label className="mb-1 block text-xs font-semibold" style={{ color: brand.textMuted }}>
+          <label htmlFor="access-invite-email" className="mb-1 block text-xs font-semibold" style={{ color: brand.textMuted }}>
             Invite someone directly (they get a link to create their account)
           </label>
           <input
+            id="access-invite-email"
             type="email"
             required
             value={newEmail}

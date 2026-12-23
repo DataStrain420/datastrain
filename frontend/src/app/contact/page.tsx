@@ -87,10 +87,11 @@ export default function ContactPage() {
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label className="mb-1 block text-xs font-medium" style={{ color: C.textMuted }}>
+                  <label htmlFor="contact-your-name" className="mb-1 block text-xs font-medium" style={{ color: C.textMuted }}>
                     Your Name
                   </label>
                   <input
+                    id="contact-your-name"
                     type="text"
                     required
                     maxLength={100}
@@ -103,10 +104,11 @@ export default function ContactPage() {
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium" style={{ color: C.textMuted }}>
+                  <label htmlFor="contact-email-address" className="mb-1 block text-xs font-medium" style={{ color: C.textMuted }}>
                     Email Address
                   </label>
                   <input
+                    id="contact-email-address"
                     type="email"
                     required
                     value={email}
@@ -118,10 +120,11 @@ export default function ContactPage() {
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium" style={{ color: C.textMuted }}>
+                  <label htmlFor="contact-topic" className="mb-1 block text-xs font-medium" style={{ color: C.textMuted }}>
                     Topic
                   </label>
                   <select
+                    id="contact-topic"
                     required
                     value={topic}
                     onChange={(e) => setTopic(e.target.value)}
@@ -136,10 +139,11 @@ export default function ContactPage() {
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium" style={{ color: C.textMuted }}>
+                  <label htmlFor="contact-message" className="mb-1 block text-xs font-medium" style={{ color: C.textMuted }}>
                     Message
                   </label>
                   <textarea
+                    id="contact-message"
                     required
                     maxLength={5000}
                     value={message}

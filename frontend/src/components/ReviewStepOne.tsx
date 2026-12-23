@@ -297,10 +297,11 @@ export default function ReviewStepOne({ onSuccess, onCancel }: ReviewStepOneProp
       >
         <div className="space-y-4">
           <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide" style={{ color: C.textMuted }}>
+            <label htmlFor="review-grower" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide" style={{ color: C.textMuted }}>
               Grower
             </label>
             <select
+              id="review-grower"
               value={growerId}
               onChange={(e) => {
                 setGrowerId(e.target.value ? Number(e.target.value) : "");
@@ -321,10 +322,11 @@ export default function ReviewStepOne({ onSuccess, onCancel }: ReviewStepOneProp
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide" style={{ color: C.textMuted }}>
+            <label htmlFor="review-batch-number" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide" style={{ color: C.textMuted }}>
               Batch Number
             </label>
             <input
+              id="review-batch-number"
               type="text"
               value={batchNumber}
               onChange={(e) => {
@@ -474,6 +476,7 @@ export default function ReviewStepOne({ onSuccess, onCancel }: ReviewStepOneProp
         optional
       >
         <textarea
+          aria-label="Tell your story"
           value={narrative}
           onChange={(e) => setNarrative(e.target.value)}
           rows={5}

@@ -10,7 +10,12 @@ const roboto = Roboto({
 });
 
 export const metadata: Metadata = {
-  title: "DataStrain — UK Medical Cannabis Reviews",
+  // Pages set their own title through a small layout.tsx beside them (most
+  // pages are client components, which can't export metadata).
+  title: {
+    default: "DataStrain — UK Medical Cannabis Reviews",
+    template: "%s · DataStrain",
+  },
   description:
     "The trusted platform for UK medical cannabis strain reviews and discovery.",
   icons: {

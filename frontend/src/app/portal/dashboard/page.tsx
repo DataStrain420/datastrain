@@ -580,6 +580,10 @@ export default function PortalDashboard() {
                     <p className="text-xs" style={{ color: C.textMuted }}>{opt.description}</p>
                   </div>
                   <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isOn}
+                    aria-label={opt.label}
                     onClick={() => togglePrivacy(opt.key)}
                     className="relative shrink-0 rounded-full transition"
                     style={{ backgroundColor: isOn ? C.primary : `${C.textMuted}33`, width: 40, height: 22 }}

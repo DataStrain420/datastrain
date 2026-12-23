@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import PageTitle from "@/components/PageTitle";
 import Navbar, { PublicNavActions } from "@/components/Navbar";
 import StrainCard, { CardData } from "@/components/StrainCard";
 import Footer from "@/components/Footer";
@@ -79,6 +80,7 @@ export default function GrowerProfilePage() {
   return (
     <div className="min-h-screen">
       <Navbar rightSlot={<PublicNavActions />} showSearch />
+      <PageTitle title={grower.name} />
 
       <main className="mx-auto max-w-7xl px-4 py-8">
         {/* Grower header */}
