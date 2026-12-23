@@ -30,7 +30,7 @@ export default function AboutPage() {
             DataStrain exists because UK medical cannabis patients deserve better. Right now, patient experiences are scattered across Reddit threads, Facebook groups, and Discord servers — unverified, unsearchable, and impossible to trust. We&apos;re changing that.
           </p>
           <p className="mt-4 text-sm leading-relaxed" style={{ color: C.textMuted }}>
-            We&apos;re building the UK&apos;s first dedicated, structured review platform for medical cannabis. Every review is tied to a real patient, a real batch, and real lab-tested data. No guesswork, no anonymous forums — just honest, moderated feedback that helps you find the right strain for your condition.
+            We&apos;re building a dedicated, structured review platform for UK medical cannabis. Every review is tied to a real patient, a real batch, and real lab-tested data. No guesswork, no anonymous forums — just honest, moderated feedback that helps you find the right strain for your condition.
           </p>
         </section>
 

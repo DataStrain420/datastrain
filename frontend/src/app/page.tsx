@@ -426,7 +426,7 @@ export default function Home() {
           style={{ backgroundColor: brand.bgCard }}
         >
           <p className="text-base leading-relaxed" style={{ color: brand.textMuted }}>
-            DataStrain is the UK&apos;s first dedicated review platform for medical cannabis patients.
+            DataStrain is a dedicated review platform for UK medical cannabis patients.
             We believe patients deserve a single, trusted source of truth — real reviews from real patients,
             tied to verified batches and lab-tested data. No guesswork, no anonymous forums, just structured,
             searchable, honest feedback that helps you find the right strain for your condition.

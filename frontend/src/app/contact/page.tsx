@@ -4,6 +4,7 @@ import { useState } from "react";
 import Navbar, { PublicNavActions } from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { brand } from "@/lib/brand";
+import { apiFetch } from "@/lib/api";
 
 const C = brand;
 
@@ -26,10 +27,28 @@ export default function ContactPage() {
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
-  function handleSubmit(e: React.FormEvent) {
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  // Hidden from people; bots that fill in every field give themselves away.
+  const [extra, setExtra] = useState("");
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    // TODO: wire to Resend API or backend endpoint
-    setSubmitted(true);
+    setError("");
+    setSending(true);
+    try {
+      await apiFetch("/contact", {
+        method: "POST",
+        body: JSON.stringify({ name, email, topic, message, extra }),
+      });
+      setSubmitted(true);
+    } catch {
+      setError(
+        "Your message wasn't sent. Please try again, or email us at hello@datastrain.co.uk.",
+      );
+    } finally {
+      setSending(false);
+    }
   }
 
   return (
@@ -74,6 +93,7 @@ export default function ContactPage() {
                   <input
                     type="text"
                     required
+                    maxLength={100}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     className="w-full rounded-lg px-4 py-2.5 text-sm text-white outline-none transition focus:ring-1"
@@ -121,6 +141,7 @@ export default function ContactPage() {
                   </label>
                   <textarea
                     required
+                    maxLength={5000}
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
                     rows={5}
@@ -130,12 +151,30 @@ export default function ContactPage() {
                   />
                 </div>
 
+                <input
+                  type="text"
+                  name="extra"
+                  value={extra}
+                  onChange={(e) => setExtra(e.target.value)}
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  className="hidden"
+                />
+
+                {error && (
+                  <p role="alert" className="text-sm text-red-400">
+                    {error}
+                  </p>
+                )}
+
                 <button
                   type="submit"
-                  className="w-full rounded-lg py-3 text-sm font-bold transition hover:opacity-90"
+                  disabled={sending}
+                  className="w-full rounded-lg py-3 text-sm font-bold transition hover:opacity-90 disabled:opacity-60"
                   style={{ backgroundColor: C.primary, color: C.bgDeep }}
                 >
-                  Send Message
+                  {sending ? "Sending..." : "Send Message"}
                 </button>
               </form>
             )}

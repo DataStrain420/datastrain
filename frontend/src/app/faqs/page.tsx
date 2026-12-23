@@ -18,7 +18,7 @@ const faqs: FAQ[] = [
   {
     category: "Getting Started",
     question: "What is DataStrain?",
-    answer: "DataStrain is the UK's first dedicated review platform for medical cannabis patients. We provide a trusted space where patients can share structured, verified reviews of strains and batches, helping others find the right medication for their conditions.",
+    answer: "DataStrain is a dedicated review platform for UK medical cannabis patients. We provide a trusted space where patients can share structured, verified reviews of strains and batches, helping others find the right medication for their conditions.",
   },
   {
     category: "Getting Started",

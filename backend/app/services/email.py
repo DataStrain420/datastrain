@@ -16,7 +16,9 @@ from app.config import settings
 logger = logging.getLogger("datastrain.email")
 
 
-async def _send(to: str, subject: str, text: str, html_body: str, what: str) -> bool:
+async def _send(
+    to: str, subject: str, text: str, html_body: str, what: str, reply_to: str | None = None
+) -> bool:
     """Send one email through Resend. False if it couldn't be sent."""
     if not settings.RESEND_API_KEY:
         if settings.is_sqlite:
@@ -36,6 +38,7 @@ async def _send(to: str, subject: str, text: str, html_body: str, what: str) -> 
                     "subject": subject,
                     "text": text,
                     "html": html_body,
+                    **({"reply_to": reply_to} if reply_to else {}),
                 },
             )
             r.raise_for_status()
@@ -114,6 +117,25 @@ async def send_access_on_email(to: str) -> None:
             footnote=None,
         ),
         "access email",
+    )
+
+
+async def send_contact_message(name: str, email: str, topic: str, message: str) -> bool:
+    """A contact-form message, emailed to the owner. Replying to it writes to
+    the person who sent it. Goes to SIGNUP_NOTIFY_EMAIL, or the first
+    ADMIN_EMAILS address. False if it wasn't sent, so the form can say so."""
+    to = settings.SIGNUP_NOTIFY_EMAIL or next(iter(settings.admin_email_list), "")
+    if not to:
+        logger.error("No SIGNUP_NOTIFY_EMAIL or ADMIN_EMAILS; could not send contact message")
+        return False
+    text = f"From: {name} <{email}>\nTopic: {topic}\n\n{message}"
+    return await _send(
+        to,
+        f"DataStrain contact form: {topic}",
+        text,
+        f'<pre style="font-family:{_FONT};font-size:15px;white-space:pre-wrap;">{html.escape(text)}</pre>',
+        "contact message",
+        reply_to=email,
     )
 
 
