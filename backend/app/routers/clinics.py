@@ -29,8 +29,6 @@ async def list_clinics(
 
     if sort == "newest":
         query = query.order_by(Clinic.created_at.desc())
-    elif sort == "cheapest":
-        query = query.order_by(Clinic.consultation_fee_gbp.asc().nullslast())
     else:
         query = query.order_by(Clinic.name)
 

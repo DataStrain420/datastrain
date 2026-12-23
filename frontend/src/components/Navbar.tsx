@@ -69,7 +69,6 @@ const pharmaciesMega = {
 const clinicsMega = {
   featured: [
     { label: "Clinic Chooser", href: "/clinic-chooser", icon: "\u{1F9ED}" },
-    { label: "Most Affordable", href: "/clinics?sort=cheapest", icon: "\u{1F4B7}" },
     { label: "All Clinics", href: "/clinics", icon: "\u{1F469}\u{200D}\u{2695}\u{FE0F}" },
   ],
 };

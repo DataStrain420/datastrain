@@ -12,8 +12,6 @@ import { apiFetch } from "@/lib/api";
 function buildTitle(params: URLSearchParams): string {
   const verified = params.get("verified");
   const location = params.get("location");
-  const sort = params.get("sort");
-  if (sort === "cheapest") return "Most Affordable Clinics";
   if (verified === "true") return "Verified Clinics";
   if (location) return `Clinics — ${location}`;
   return "UK Medical Cannabis Clinics";
