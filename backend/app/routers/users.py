@@ -476,7 +476,13 @@ async def get_public_profile(
                 flavours=json.loads(r.flavours) if r.flavours else None,
                 condition_ratings=[
                     {"condition_name": cr.condition_name, "efficacy_rating": cr.efficacy_rating}
-                    for cr in r.condition_ratings
+                    # Both must be on: this review's "make public" tick and
+                    # the profile-wide "show conditions" setting.
+                    for cr in (
+                        r.condition_ratings
+                        if r.conditions_public and user.show_conditions
+                        else []
+                    )
                 ],
                 helpful_votes=r.helpful_votes,
                 created_at=r.created_at,

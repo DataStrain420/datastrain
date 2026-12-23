@@ -33,7 +33,11 @@ from app.services.kudos import award_kudos
 router = APIRouter(prefix="/reviews", tags=["reviews"])
 
 
-def _review_to_response(review: Review) -> ReviewResponse:
+def _review_to_response(review: Review, *, public: bool = False) -> ReviewResponse:
+    """public=True is for anything other people can read: it leaves out the
+    reviewer's conditions unless they ticked "happy for this to be made
+    public". The author and admins get the full review."""
+    show_conditions = review.conditions_public or not public
     # Deserialize effects JSON
     effects_list = None
     if review.effects:
@@ -93,7 +97,9 @@ def _review_to_response(review: Review) -> ReviewResponse:
         effects=effects_list,
         flavours=flavours_list,
         conditions_public=review.conditions_public,
-        condition_efficacy_rating=review.condition_efficacy_rating,
+        condition_efficacy_rating=(
+            review.condition_efficacy_rating if show_conditions else None
+        ),
         effect_duration_hours=review.effect_duration_hours,
         effect_duration_mins=review.effect_duration_mins,
         status=review.status,
@@ -102,7 +108,7 @@ def _review_to_response(review: Review) -> ReviewResponse:
         helpful_votes=review.helpful_votes,
         condition_ratings=[
             ConditionRatingResponse.model_validate(cr)
-            for cr in review.condition_ratings
+            for cr in (review.condition_ratings if show_conditions else [])
         ],
         created_at=review.created_at,
     )
@@ -365,7 +371,7 @@ async def list_reviews(
         query = query.where(Review.status != ReviewStatus.REJECTED.value)
     query = query.offset(skip).limit(limit).order_by(Review.created_at.desc())
     result = await db.execute(query)
-    return [_review_to_response(r) for r in result.scalars().unique().all()]
+    return [_review_to_response(r, public=True) for r in result.scalars().unique().all()]
 
 
 @router.get("/{review_id}", response_model=ReviewResponse)
@@ -374,7 +380,7 @@ async def get_review(review_id: int, db: AsyncSession = Depends(get_db)):
     review = result.scalar_one_or_none()
     if not review:
         raise HTTPException(status_code=404, detail="Review not found")
-    return _review_to_response(review)
+    return _review_to_response(review, public=True)
 
 
 # ── Helpful votes ────────────────────────────────────────────────────────────
