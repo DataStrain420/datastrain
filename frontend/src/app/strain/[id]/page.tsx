@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import PageTitle from "@/components/PageTitle";
 import Navbar, { PublicNavActions } from "@/components/Navbar";
 import StrainCard, { CardData } from "@/components/StrainCard";
 import ReviewCard from "@/components/ReviewCard";
@@ -559,6 +560,7 @@ export default function StrainDetailPage() {
   return (
     <div className="min-h-screen">
       <Navbar rightSlot={<PublicNavActions />} showSearch />
+      <PageTitle title={strain.grower_name ? `${strain.name} by ${strain.grower_name}` : strain.name} />
 
       <main className="mx-auto max-w-7xl px-4 py-8">
         {/* ── Hero: strain card (left) + name/grower/chips/share (right) on

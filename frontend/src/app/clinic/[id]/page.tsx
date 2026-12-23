@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import PageTitle from "@/components/PageTitle";
 import Navbar, { PublicNavActions } from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { brand } from "@/lib/brand";
@@ -70,6 +71,7 @@ export default function ClinicProfilePage() {
   return (
     <div className="min-h-screen">
       <Navbar rightSlot={<PublicNavActions />} showSearch />
+      <PageTitle title={clinic.name} />
 
       <main className="mx-auto max-w-3xl px-4 py-8">
         <div

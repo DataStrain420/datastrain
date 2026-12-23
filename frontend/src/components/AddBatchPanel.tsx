@@ -140,7 +140,7 @@ export default function AddBatchPanel({ growerId, batchNumber, onSubmitted }: Ad
       {/* Strain selector */}
       <div className="space-y-3">
         <div>
-          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide" style={{ color: C.textMuted }}>
+          <label htmlFor="add-batch-strain" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide" style={{ color: C.textMuted }}>
             Strain
           </label>
           {!addingNewStrain && (
@@ -176,6 +176,7 @@ export default function AddBatchPanel({ growerId, batchNumber, onSubmitted }: Ad
               ) : (
                 <div className="relative">
                   <input
+                    id="add-batch-strain"
                     type="text"
                     value={strainSearch}
                     onChange={(e) => setStrainSearch(e.target.value)}
@@ -281,10 +282,11 @@ export default function AddBatchPanel({ growerId, batchNumber, onSubmitted }: Ad
         {/* THC + CBD */}
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide" style={{ color: C.textMuted }}>
+            <label htmlFor="add-batch-thc" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide" style={{ color: C.textMuted }}>
               THC %
             </label>
             <input
+              id="add-batch-thc"
               type="number"
               inputMode="decimal"
               step="0.1"
@@ -298,10 +300,11 @@ export default function AddBatchPanel({ growerId, batchNumber, onSubmitted }: Ad
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide" style={{ color: C.textMuted }}>
+            <label htmlFor="add-batch-cbd" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide" style={{ color: C.textMuted }}>
               CBD %
             </label>
             <input
+              id="add-batch-cbd"
               type="number"
               inputMode="decimal"
               step="0.1"
@@ -318,10 +321,11 @@ export default function AddBatchPanel({ growerId, batchNumber, onSubmitted }: Ad
 
         {/* Tested date */}
         <div>
-          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide" style={{ color: C.textMuted }}>
+          <label htmlFor="add-batch-tested-date-optional" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide" style={{ color: C.textMuted }}>
             Tested date <span className="normal-case text-white/40">(optional)</span>
           </label>
           <input
+            id="add-batch-tested-date-optional"
             type="date"
             value={testedDate}
             onChange={(e) => setTestedDate(e.target.value)}

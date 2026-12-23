@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import PageTitle from "@/components/PageTitle";
 import Navbar, { PublicNavActions } from "@/components/Navbar";
 import ProfileHeader, { ProfileUser } from "@/components/ProfileHeader";
 import RankProgress from "@/components/RankProgress";
@@ -144,6 +145,7 @@ export default function PublicProfilePage() {
   return (
     <div className="min-h-screen">
       <Navbar rightSlot={<PublicNavActions />} showSearch />
+      <PageTitle title={profile.username} />
 
       <main className="mx-auto max-w-5xl px-4 py-8">
         {/* ── Top section: Profile left, Emblems right ─────────────── */}
