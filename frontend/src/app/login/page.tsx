@@ -96,10 +96,11 @@ function LoginPageInner() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="mb-1 block text-sm" style={{ color: brand.textMuted }}>
+            <label htmlFor="login-email" className="mb-1 block text-sm" style={{ color: brand.textMuted }}>
               Email
             </label>
             <input
+              id="login-email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -114,7 +115,7 @@ function LoginPageInner() {
 
           <div>
             <div className="mb-1 flex items-baseline justify-between">
-              <label className="block text-sm" style={{ color: brand.textMuted }}>
+              <label htmlFor="login-password" className="block text-sm" style={{ color: brand.textMuted }}>
                 Password
               </label>
               <Link
@@ -126,6 +127,7 @@ function LoginPageInner() {
               </Link>
             </div>
             <input
+              id="login-password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

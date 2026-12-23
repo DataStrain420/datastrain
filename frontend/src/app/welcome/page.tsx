@@ -13,7 +13,7 @@ import EarlyAccessForm from "./EarlyAccessForm";
  */
 
 export const metadata: Metadata = {
-  title: "DataStrain | UK Medical Cannabis Strain Reviews App",
+  title: { absolute: "DataStrain | UK Medical Cannabis Strain Reviews App" },
   description:
     "Find the strain, trust the grower. The voice of quality for the UK medical cannabis market.",
 };

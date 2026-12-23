@@ -27,13 +27,15 @@ export default function StarRating({ label, value, onChange, words = DEFAULT_WOR
     <div>
       <p className="mb-1 text-sm font-semibold text-white">{label}</p>
       <div className="flex items-center gap-3">
-        <div className="flex gap-1">
+        <div className="flex gap-1" role="group" aria-label={label}>
           {[1, 2, 3, 4, 5].map((star) => {
             const filled = star <= active;
             return (
               <button
                 key={star}
                 type="button"
+                aria-label={`${label}: ${star} out of 5`}
+                aria-pressed={star === value}
                 onClick={() => onChange(star)}
                 onMouseEnter={() => setHover(star)}
                 onMouseLeave={() => setHover(0)}

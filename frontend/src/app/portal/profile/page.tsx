@@ -243,6 +243,10 @@ export default function PortalProfilePage() {
                   <p className="text-xs" style={{ color: C.textMuted }}>{opt.description}</p>
                 </div>
                 <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isOn}
+                  aria-label={opt.label}
                   onClick={() => togglePrivacy(opt.key)}
                   disabled={savingPrivacy}
                   className="relative h-6 w-11 shrink-0 rounded-full transition"
