@@ -17,6 +17,7 @@ from app.schemas.batches import (
 )
 from app.schemas.terpenes import BatchTerpeneResponse
 from app.services.filters import parse_approved_filter
+from app.services.moderation import remove_pending_batch
 from app.services.slugs import strain_slug_map
 
 router = APIRouter(prefix="/batches", tags=["batches"])
@@ -568,6 +569,21 @@ async def update_batch(
     )
     batch = result.scalar_one()
     return _batch_to_response(batch)
+
+
+@router.delete("/{batch_id}")
+async def reject_batch(
+    batch_id: int,
+    db: AsyncSession = Depends(get_db),
+    _admin: dict = Depends(get_current_admin),
+):
+    """Reject a patient-submitted batch from the moderation queue. Removes it
+    and its unapproved reviews; refused once anything on it is approved."""
+    batch = await db.get(Batch, batch_id)
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch not found")
+    removed = await remove_pending_batch(batch, db)
+    return {"detail": "Batch rejected", "reviews_removed": removed}
 
 
 @router.post("/{batch_id}/approve", response_model=BatchResponse)

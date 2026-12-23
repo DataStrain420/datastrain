@@ -11,6 +11,7 @@ from app.auth import get_current_admin, get_current_user
 from app.database import get_db
 from app.models import Batch, BatchTerpene, ConditionRating, Grower, Review, ReviewStatus, Strain, Terpene, User
 from app.services.filters import parse_approved_filter
+from app.services.moderation import remove_pending_strain
 from app.services.slugs import resolve_strain_ref, strain_slug_map
 from app.schemas.strains import StrainCreate, StrainResponse, StrainStatsResponse, StrainUpdate, StatEntry
 
@@ -430,6 +431,21 @@ async def update_strain(
     await db.flush()
     await db.refresh(strain, attribute_names=["grower"])
     return _strain_to_response(strain, await strain_slug_map(db))
+
+
+@router.delete("/{strain_id}")
+async def reject_strain(
+    strain_id: int,
+    db: AsyncSession = Depends(get_db),
+    _admin: dict = Depends(get_current_admin),
+):
+    """Reject a patient-submitted strain from the moderation queue. Removes it
+    and its unapproved batches and reviews; refused once anything is approved."""
+    strain = await db.get(Strain, strain_id)
+    if not strain:
+        raise HTTPException(status_code=404, detail="Strain not found")
+    removed = await remove_pending_strain(strain, db)
+    return {"detail": "Strain rejected", "batches_removed": removed}
 
 
 @router.post("/{strain_id}/approve", response_model=StrainResponse)
