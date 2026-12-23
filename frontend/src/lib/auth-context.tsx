@@ -77,6 +77,27 @@ function getStoredUser(): UserData | null {
   }
 }
 
+/** Pages that work signed out, so an expired login can stay on them. */
+const SIGNED_OUT_PAGES = [
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+  "/welcome",
+  "/preview-login",
+];
+
+/** Logins last a day; true once the stored one has run out. */
+function isExpired(token: string): boolean {
+  try {
+    const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const { exp } = JSON.parse(atob(part));
+    return typeof exp === "number" && exp * 1000 <= Date.now();
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Asks the app's /api/preview-login route whether this account is switched on
  * for early access. That route sets the cookie that gets past the site's gate
@@ -108,7 +129,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // re-check early access, which renews the gate cookie or, if the account
   // has been switched off, removes it.
   useEffect(() => {
-    const stored = getStoredToken();
+    let stored = getStoredToken();
+    if (stored && isExpired(stored)) {
+      // Batch data needs a live login, so an expired one would show empty
+      // pages. Ask them to sign in again and bring them back here.
+      localStorage.removeItem("ds_token");
+      localStorage.removeItem("ds_user");
+      stored = null;
+      const { pathname, search } = window.location;
+      if (!SIGNED_OUT_PAGES.includes(pathname)) {
+        window.location.replace(`/login?redirect=${encodeURIComponent(pathname + search)}`);
+        return;
+      }
+    }
     setToken(stored);
     setUser(getStoredUser());
     setLoading(false);

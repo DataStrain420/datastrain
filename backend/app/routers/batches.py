@@ -20,7 +20,12 @@ from app.schemas.terpenes import BatchTerpeneResponse
 from app.services.filters import parse_approved_filter
 from app.services.slugs import strain_slug_map
 
-router = APIRouter(prefix="/batches", tags=["batches"])
+# Batch results are for signed-in accounts only, so every route here needs a login.
+router = APIRouter(
+    prefix="/batches",
+    tags=["batches"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 def _batch_to_response(batch: Batch) -> BatchResponse:
@@ -148,6 +153,8 @@ async def submit_batch(
                 selectinload(Batch.terpene_profiles).selectinload(BatchTerpene.terpene),
             )
             .where(func.lower(Batch.batch_number) == data.batch_number.strip().lower())
+            # Hidden demo batches still hold their numbers in the database.
+            .execution_options(include_demo_data=True)
         )
     ).scalars().first()
     if existing:
