@@ -198,7 +198,14 @@ function RegisterPageInner() {
             <span className="text-sm" style={{ color: brand.textMuted }}>
               I confirm that I hold a valid UK medical cannabis prescription and
               agree to the{" "}
-              <span style={{ color: brand.primary }}>Terms of Service</span>.
+              <Link href="/terms" target="_blank" className="underline" style={{ color: brand.primary }}>
+                Terms of Use
+              </Link>{" "}
+              and{" "}
+              <Link href="/privacy" target="_blank" className="underline" style={{ color: brand.primary }}>
+                Privacy Policy
+              </Link>
+              .
             </span>
           </label>
 

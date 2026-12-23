@@ -183,6 +183,17 @@ export default async function WelcomePage() {
           made on this website have not been evaluated by the UK Medicines and Healthcare products
           Regulatory Agency (MHRA).
         </p>
+        <nav aria-label="Legal" className="mt-4 flex justify-center gap-4">
+          <Link href="/privacy" className="underline hover:text-white">
+            Privacy Policy
+          </Link>
+          <Link href="/terms" className="underline hover:text-white">
+            Terms of Use
+          </Link>
+          <Link href="/disclaimer" className="underline hover:text-white">
+            Disclaimer
+          </Link>
+        </nav>
         <p className="mt-4">&copy; {new Date().getFullYear()} DataStrain</p>
       </footer>
     </div>
