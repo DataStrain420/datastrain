@@ -24,7 +24,7 @@ export default function PrivacyPolicyPage() {
 
       <main className="mx-auto max-w-3xl px-4 py-12">
         <h1 className="mb-2 text-3xl font-extrabold text-white">Privacy Policy</h1>
-        <p className="mb-10 text-sm" style={{ color: C.textMuted }}>Last updated: April 2026</p>
+        <p className="mb-10 text-sm" style={{ color: C.textMuted }}>Last updated: 23 December 2026</p>
 
         <div className="rounded-2xl p-8" style={{ backgroundColor: C.bgCard }}>
           <Section title="1. Who We Are">
