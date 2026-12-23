@@ -16,6 +16,7 @@ import MiniStrainCard from "@/components/MiniStrainCard";
 import CoverFlowCarousel from "@/components/CoverFlowCarousel";
 import RankProgress from "@/components/RankProgress";
 import AvatarPicker from "@/components/AvatarPicker";
+import MyGearReviews from "@/components/MyGearReviews";
 
 const C = brand;
 
@@ -701,6 +702,11 @@ export default function PortalDashboard() {
             ))}
           </div>
         )}
+      </SectionBox>
+
+      {/* ── Equipment and supplier reviews ──────────────────────────── */}
+      <SectionBox title="My Equipment and Supplier Reviews" icon={"\u{1F4A8}"}>
+        <MyGearReviews />
       </SectionBox>
 
       {/* ── Fire List ───────────────────────────────────────────────── */}

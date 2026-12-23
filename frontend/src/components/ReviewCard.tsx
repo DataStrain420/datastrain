@@ -71,7 +71,7 @@ interface ReviewCardProps {
  *  review-card header. Falls back to a coloured circle with the reviewer's
  *  first initial when they haven't uploaded a photo. The community rank is
  *  rendered separately by `RankPill`. */
-function ReviewerAvatar({
+export function ReviewerAvatar({
   username,
   avatarUrl,
 }: {
@@ -113,7 +113,7 @@ function ReviewerAvatar({
 /** Small rank pill — icon + tier label, coloured to the tier. Lives next to
  *  the username in the review-card header in place of the review date (which
  *  has moved to the card footer). */
-function RankPill({ communityStatus }: { communityStatus: string }) {
+export function RankPill({ communityStatus }: { communityStatus: string }) {
   const tier = getTier(communityStatus);
   return (
     <span

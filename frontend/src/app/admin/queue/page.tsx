@@ -86,6 +86,8 @@ export default function AdminQueuePage() {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [strains, setStrains] = useState<Strain[]>([]);
   const [batches, setBatches] = useState<Batch[]>([]);
+  // Equipment and suppliers are checked on their own page; this is the count.
+  const [gearWaiting, setGearWaiting] = useState(0);
   const [rejectingId, setRejectingId] = useState<number | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -115,6 +117,12 @@ export default function AdminQueuePage() {
 
   useEffect(() => {
     load();
+    Promise.all([
+      adminFetch<unknown[]>("/gear/admin/reviews"),
+      adminFetch<{ approved: boolean }[]>("/gear/admin/listings"),
+    ])
+      .then(([r, l]) => setGearWaiting(r.length + l.filter((x) => !x.approved).length))
+      .catch((err) => console.error("gear queue:", err));
   }, []);
 
   async function approveReview(id: number) {
@@ -249,6 +257,9 @@ export default function AdminQueuePage() {
             <Chip label={t.label} value={t.count} active={tab === t.key} />
           </button>
         ))}
+        <Link href="/admin/gear" className="transition hover:brightness-125">
+          <Chip label="Equipment & suppliers →" value={gearWaiting} active={false} />
+        </Link>
       </div>
 
       {tab === "reviews" && (

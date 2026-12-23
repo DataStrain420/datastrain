@@ -12,6 +12,7 @@ from app.models import (
     Batch,
     BatchTerpene,
     ConditionRating,
+    GearListing,
     Grower,
     Review,
     ReviewStatus,
@@ -20,6 +21,7 @@ from app.models import (
     Terpene,
 )
 
+from app.services.gear import CATEGORY_LABELS
 from app.services.slugs import strain_slug_map
 
 logger = logging.getLogger(__name__)
@@ -28,7 +30,7 @@ router = APIRouter(prefix="/search", tags=["search"])
 
 
 class SearchResultItem(BaseModel):
-    type: str  # "strain", "grower", "condition", "effect", "terpene"
+    type: str  # "strain", "grower", "condition", "effect", "terpene", "equipment", "supplier"
     id: int | None = None
     name: str
     detail: str | None = None
@@ -80,7 +82,7 @@ async def search(
     limit: int = Query(10, ge=1, le=30),
     db: AsyncSession = Depends(get_db),
 ):
-    """Search across strains, growers, conditions, effects, and terpenes."""
+    """Search across strains, growers, conditions, effects, terpenes, equipment and suppliers."""
     pattern = f"%{q}%"
     results: list[SearchResultItem] = []
 
@@ -203,6 +205,26 @@ async def search(
                     id=row.id,
                     name=row.name,
                     detail="Terpene",
+                )
+            )
+
+        # ── Equipment and suppliers ──────────────────────────────────
+        gear_rows = await db.execute(
+            select(GearListing)
+            .where(
+                GearListing.approved.is_(True),
+                or_(GearListing.name.ilike(pattern), GearListing.maker.ilike(pattern)),
+            )
+            .order_by(GearListing.name)
+            .limit(limit)
+        )
+        for g in gear_rows.scalars().all():
+            results.append(
+                SearchResultItem(
+                    type=g.kind,
+                    id=g.id,
+                    name=g.name,
+                    detail=" · ".join(p for p in (g.maker, CATEGORY_LABELS.get(g.category)) if p),
                 )
             )
 

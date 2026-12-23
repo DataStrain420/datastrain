@@ -17,6 +17,7 @@ const tabs = [
   { label: "Reports", href: "/admin/reports", icon: "\u{1F6A9}" },
   { label: "Strains", href: "/admin/strains", icon: "\u{1F33F}" },
   { label: "Batches", href: "/admin/batches", icon: "\u{1F9EA}" },
+  { label: "Equipment", href: "/admin/gear", icon: "\u{1F4A8}" },
   { label: "Companies", href: "/admin/companies", icon: "\u{1F3E2}" },
   { label: "Pharmacies", href: "/admin/pharmacies", icon: "\u{1F3E5}" },
 ];

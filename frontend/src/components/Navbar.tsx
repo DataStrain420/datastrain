@@ -7,6 +7,7 @@ import { useState, useRef, useEffect } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { brand } from "@/lib/brand";
 import SearchBar from "@/components/SearchBar";
+import { GEAR } from "@/lib/gear";
 
 const C = brand;
 
@@ -73,6 +74,29 @@ const clinicsMega = {
   ],
 };
 
+const equipmentMega = {
+  equipment: [
+    ...GEAR.equipment.categories.map((c) => ({
+      label: c.label,
+      href: `/equipment?category=${c.value}`,
+      icon: c.icon,
+    })),
+    { label: "All Equipment", href: "/equipment", icon: "\u{1F9F0}" },
+  ],
+  suppliers: [
+    ...GEAR.supplier.categories.map((c) => ({
+      label: c.label,
+      href: `/suppliers?category=${c.value}`,
+      icon: c.icon,
+    })),
+    { label: "All Suppliers", href: "/suppliers", icon: "\u{1F6CD}\u{FE0F}" },
+  ],
+  review: [
+    { label: "Review Equipment", href: GEAR.equipment.reviewHref, icon: "\u{270D}\u{FE0F}" },
+    { label: "Review a Supplier", href: GEAR.supplier.reviewHref, icon: "\u{270D}\u{FE0F}" },
+  ],
+};
+
 const conditionsMega = [
   { label: "Insomnia", href: "/strains?condition=Insomnia", icon: "\u{1F634}" },
   { label: "Anxiety", href: "/strains?condition=Anxiety", icon: "\u{1F630}" },
@@ -116,6 +140,12 @@ const sectionInfo: Record<string, { title: string; definition: string; cta: { la
     definition:
       "A medical cannabis clinic is where a specialist doctor reviews your medical history and decides whether cannabis-based medicine is right for you. If it is, they write your prescription and manage your ongoing treatment.",
     cta: { label: "Explore all clinics", href: "/clinics" },
+  },
+  equipment: {
+    title: "What counts as equipment?",
+    definition:
+      "Equipment is what you use with your medicine, such as a dry herb vaporiser, a grinder or a storage jar. Suppliers are the shops that sell it. Your medicine itself comes from a pharmacy.",
+    cta: { label: "Explore all equipment", href: "/equipment" },
   },
   conditions: {
     title: "What are conditions?",
@@ -312,7 +342,7 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
         )}
 
         {/* Nav links (inline beside search on large screens) */}
-        <nav className="hidden shrink-0 items-center gap-1 lg:flex">
+        <nav className="hidden shrink-0 items-center gap-1 xl:flex">
           {/* Strains */}
           <button
             onClick={() => toggleMenu("strains")}
@@ -377,6 +407,22 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
             </svg>
           </button>
 
+          {/* Equipment and suppliers */}
+          <button
+            onClick={() => toggleMenu("equipment")}
+            className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-medium transition hover:text-white"
+            style={{ color: openMenu === "equipment" ? "white" : C.textMuted }}
+          >
+            Equipment
+            <svg
+              className="h-3.5 w-3.5 transition-transform"
+              style={{ transform: openMenu === "equipment" ? "rotate(180deg)" : "rotate(0deg)" }}
+              fill="none" stroke="currentColor" viewBox="0 0 24 24"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+
           {/* Conditions */}
           <button
             onClick={() => toggleMenu("conditions")}
@@ -395,13 +441,13 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
         </nav>
 
         {/* Right */}
-        <div className="ml-auto flex shrink-0 items-center gap-3 lg:ml-0">
+        <div className="ml-auto flex shrink-0 items-center gap-3 xl:ml-0">
           {rightSlot}
 
-          {/* Burger — mobile/tablet only (nav links hidden below lg) */}
+          {/* Burger — up to small laptops (nav links hidden below xl) */}
           <button
             onClick={() => { setMobileOpen(!mobileOpen); setOpenMenu(null); }}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border transition hover:brightness-125 lg:hidden"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border transition hover:brightness-125 xl:hidden"
             style={{ borderColor: `${C.secondary}33`, backgroundColor: `${C.secondary}10` }}
             aria-label="Menu"
             aria-expanded={mobileOpen}
@@ -420,7 +466,7 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
       {/* ── Mobile drawer (search + nav) ──────────────────────────────── */}
       {mobileOpen && (
         <div
-          className="border-t lg:hidden"
+          className="border-t xl:hidden"
           style={{ backgroundColor: C.bgCard, borderColor: `${C.textMuted}15` }}
         >
           <div className="space-y-1 px-4 py-4">
@@ -464,6 +510,14 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
               onNavigate={navigateTo}
             />
             <MobileNavSection
+              title="Equipment"
+              definition={sectionInfo.equipment.definition}
+              expanded={openMenu === "equipment"}
+              onToggle={() => toggleMenu("equipment")}
+              items={[...equipmentMega.equipment, ...equipmentMega.suppliers, ...equipmentMega.review]}
+              onNavigate={navigateTo}
+            />
+            <MobileNavSection
               title="Conditions"
               definition={sectionInfo.conditions.definition}
               expanded={openMenu === "conditions"}
@@ -480,7 +534,7 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
       {/* Strains mega menu */}
       {openMenu === "strains" && (
         <div
-          className="absolute left-0 right-0 z-40 hidden border-b shadow-2xl lg:block"
+          className="absolute left-0 right-0 z-40 hidden border-b shadow-2xl xl:block"
           style={{ backgroundColor: C.bgCard, borderColor: `${C.textMuted}15` }}
         >
           <div className="mx-auto flex max-w-7xl gap-8 px-8 py-6">
@@ -498,7 +552,7 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
       {/* Growers mega menu */}
       {openMenu === "growers" && (
         <div
-          className="absolute left-0 right-0 z-40 hidden border-b shadow-2xl lg:block"
+          className="absolute left-0 right-0 z-40 hidden border-b shadow-2xl xl:block"
           style={{ backgroundColor: C.bgCard, borderColor: `${C.textMuted}15` }}
         >
           <div className="mx-auto flex max-w-7xl gap-8 px-8 py-6">
@@ -514,7 +568,7 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
       {/* Pharmacies mega menu */}
       {openMenu === "pharmacies" && (
         <div
-          className="absolute left-0 right-0 z-40 hidden border-b shadow-2xl lg:block"
+          className="absolute left-0 right-0 z-40 hidden border-b shadow-2xl xl:block"
           style={{ backgroundColor: C.bgCard, borderColor: `${C.textMuted}15` }}
         >
           <div className="mx-auto flex max-w-7xl gap-8 px-8 py-6">
@@ -529,7 +583,7 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
       {/* Clinics mega menu */}
       {openMenu === "clinics" && (
         <div
-          className="absolute left-0 right-0 z-40 hidden border-b shadow-2xl lg:block"
+          className="absolute left-0 right-0 z-40 hidden border-b shadow-2xl xl:block"
           style={{ backgroundColor: C.bgCard, borderColor: `${C.textMuted}15` }}
         >
           <div className="mx-auto flex max-w-7xl gap-8 px-8 py-6">
@@ -541,10 +595,27 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
         </div>
       )}
 
+      {/* Equipment mega menu */}
+      {openMenu === "equipment" && (
+        <div
+          className="absolute left-0 right-0 z-40 hidden border-b shadow-2xl xl:block"
+          style={{ backgroundColor: C.bgCard, borderColor: `${C.textMuted}15` }}
+        >
+          <div className="mx-auto flex max-w-7xl gap-8 px-8 py-6">
+            <MegaIntro section="equipment" onNavigate={navigateTo} />
+            <div className="grid flex-1 grid-cols-3 gap-8">
+            <MegaColumn title="Equipment" items={equipmentMega.equipment} onNavigate={navigateTo} />
+            <MegaColumn title="Suppliers" items={equipmentMega.suppliers} onNavigate={navigateTo} />
+            <MegaColumn title="Share Your Experience" items={equipmentMega.review} onNavigate={navigateTo} />
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Conditions mega menu */}
       {openMenu === "conditions" && (
         <div
-          className="absolute left-0 right-0 z-40 hidden border-b shadow-2xl lg:block"
+          className="absolute left-0 right-0 z-40 hidden border-b shadow-2xl xl:block"
           style={{ backgroundColor: C.bgCard, borderColor: `${C.textMuted}15` }}
         >
           <div className="mx-auto flex max-w-7xl gap-8 px-8 py-6">

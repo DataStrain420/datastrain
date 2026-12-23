@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { brand } from "@/lib/brand";
 import { apiFetch } from "@/lib/api";
 import { strainHref } from "@/lib/strain-url";
+import { GEAR, gearHref } from "@/lib/gear";
 
 interface SearchResult {
-  type: "strain" | "grower" | "condition" | "effect" | "terpene";
+  type: "strain" | "grower" | "condition" | "effect" | "terpene" | "equipment" | "supplier";
   id: number | null;
   name: string;
   detail: string | null;
@@ -27,6 +28,8 @@ const TYPE_ICONS: Record<string, string> = {
   condition: "\u{1FA7A}",
   effect: "\u{2728}",
   terpene: "\u{1F9EA}",
+  equipment: "\u{1F4A8}",
+  supplier: "\u{1F6D2}",
 };
 
 const TYPE_COLORS: Record<string, string> = {
@@ -35,6 +38,8 @@ const TYPE_COLORS: Record<string, string> = {
   condition: brand.tertiary,
   effect: "#f9cf58",
   terpene: brand.accent,
+  equipment: brand.primary,
+  supplier: brand.secondary,
 };
 
 const TYPE_LABELS: Record<string, string> = {
@@ -43,6 +48,8 @@ const TYPE_LABELS: Record<string, string> = {
   condition: "Conditions",
   effect: "Effects",
   terpene: "Terpenes",
+  equipment: "Equipment",
+  supplier: "Suppliers",
 };
 
 /** Fallback quick search chips — used when no trending data exists */
@@ -74,6 +81,9 @@ function trendingToChip(t: TrendingItem): { label: string; href: string } {
   }
   if (t.top_result_type === "strain") {
     return { label, href: `/strains?sort=top-rated` };
+  }
+  if (t.top_result_type === "equipment" || t.top_result_type === "supplier") {
+    return { label, href: GEAR[t.top_result_type].listHref };
   }
   return { label, href: `/strains?sort=top-rated` };
 }
@@ -171,6 +181,8 @@ export default function SearchBar({
       router.push(`/strains?condition=${encodeURIComponent(item.name)}&sort=top-rated`);
     } else if (item.type === "effect") {
       router.push(`/strains?effect=${encodeURIComponent(item.name)}&sort=top-rated`);
+    } else if ((item.type === "equipment" || item.type === "supplier") && item.id) {
+      router.push(gearHref(item.type, item.id));
     } else if (item.type === "terpene") {
       router.push(`/strains?sort=top-rated`);
     }
@@ -194,7 +206,7 @@ export default function SearchBar({
         `/search/?q=${encodeURIComponent(query.trim())}&limit=10`
       )
         .then((data) => {
-          const order = ["strain", "grower", "condition", "effect", "terpene"];
+          const order = ["strain", "grower", "condition", "effect", "terpene", "equipment", "supplier"];
           const top = [...data.results].sort(
             (x, y) => order.indexOf(x.type) - order.indexOf(y.type)
           )[0];
@@ -237,7 +249,7 @@ export default function SearchBar({
 
   // Flat list for keyboard nav index mapping
   const flatResults: SearchResult[] = [];
-  for (const type of ["strain", "grower", "condition", "effect", "terpene"]) {
+  for (const type of ["strain", "grower", "condition", "effect", "terpene", "equipment", "supplier"]) {
     if (grouped[type]) flatResults.push(...grouped[type]);
   }
 
@@ -335,7 +347,7 @@ export default function SearchBar({
             borderColor: `${brand.textMuted}22`,
           }}
         >
-          {(["strain", "grower", "condition", "effect", "terpene"] as const).map((type) => {
+          {(["strain", "grower", "condition", "effect", "terpene", "equipment", "supplier"] as const).map((type) => {
             const items = grouped[type];
             if (!items || items.length === 0) return null;
             return (

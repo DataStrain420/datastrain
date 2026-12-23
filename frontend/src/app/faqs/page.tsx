@@ -49,6 +49,11 @@ const faqs: FAQ[] = [
   },
   {
     category: "Reviews",
+    question: "Can I review equipment and suppliers?",
+    answer: "Yes. You can review vaporisers, grinders and other equipment, and the shops that sell it. Open Equipment in the menu and choose what you want to review. If it isn't listed, add it with your review and an admin will check it before it appears. Nobody can pay for a better position in the list.",
+  },
+  {
+    category: "Reviews",
     question: "Are reviews moderated?",
     answer: "Yes. New reviews appear straight away with an \"Unverified\" badge, and only count towards a batch's scores once our moderation team has approved them. We check that reviews are genuine, that photos don't show identifying details (like prescription labels or names), and that content meets our community guidelines. Anything that doesn't is removed.",
   },
