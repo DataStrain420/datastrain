@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.database import Base, engine
+from app.services import demo_data  # noqa: F401  (registers the demo-data filter)
 
 
 logger = logging.getLogger("datastrain")

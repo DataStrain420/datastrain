@@ -36,12 +36,19 @@ class Settings(BaseSettings):
     # (see routers/early_access.py). Admins can always sign up. Set false to
     # let anyone register once the site opens up.
     INVITE_ONLY_SIGNUP: bool = True
+    # Show the made-up batches and reviews from seed.py. Unset = only on local
+    # SQLite. See services/demo_data.py.
+    SHOW_DEMO_DATA: bool | None = None
     # Public site address, used for links in sign-up pings and reset emails.
     SITE_URL: str = "https://www.datastrain.co.uk"
 
     @property
     def is_sqlite(self) -> bool:
         return self.DATABASE_URL.startswith("sqlite")
+
+    @property
+    def show_demo_data(self) -> bool:
+        return self.is_sqlite if self.SHOW_DEMO_DATA is None else self.SHOW_DEMO_DATA
 
     @property
     def cors_origin_list(self) -> list[str]:
