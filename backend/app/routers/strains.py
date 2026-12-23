@@ -12,6 +12,7 @@ from app.database import get_db
 from app.models import Batch, BatchTerpene, ConditionRating, Grower, Review, ReviewStatus, Strain, Terpene, User
 from app.services.filters import parse_approved_filter
 from app.services.moderation import remove_pending_strain
+from app.services.privacy import MIN_REVIEWS_FOR_CONDITIONS, strains_matching_condition
 from app.services.slugs import resolve_strain_ref, strain_slug_map
 from app.schemas.strains import StrainCreate, StrainResponse, StrainStatsResponse, StrainUpdate, StatEntry
 
@@ -78,18 +79,7 @@ async def list_strains(
 
     # Filter by condition — strains whose reviews rate this condition
     if condition:
-        query = query.where(
-            Strain.id.in_(
-                select(Batch.strain_id)
-                .join(Review, Review.batch_id == Batch.id)
-                .join(ConditionRating, ConditionRating.review_id == Review.id)
-                .where(
-                    Review.status == ReviewStatus.APPROVED.value,
-                    ConditionRating.condition_name == condition,
-                )
-                .distinct()
-            )
-        )
+        query = query.where(Strain.id.in_(strains_matching_condition(condition)))
 
     # Filter by flavour — strains whose reviews list this flavour tag.
     # Same JSON-substring approach as `effect` since Review.flavours is
@@ -238,7 +228,8 @@ async def get_strain_stats(strain_id: int, db: AsyncSession = Depends(get_db)):
         .order_by(f.count(ConditionRating.id).desc())
         .limit(3)
     )
-    cond_rows = cond_result.all()
+    # Too few reviews would point at one patient (see services/privacy.py).
+    cond_rows = cond_result.all() if review_count >= MIN_REVIEWS_FOR_CONDITIONS else []
     total_cond = sum(r.cnt for r in cond_rows) if cond_rows else 1
     top_conditions = [
         StatEntry(name=r.condition_name, percentage=round(r.cnt / total_cond * 100))

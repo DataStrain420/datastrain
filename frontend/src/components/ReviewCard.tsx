@@ -19,6 +19,20 @@ interface CommentData {
   created_at: string;
 }
 
+// One request per page load for the reviews this user has marked helpful,
+// shared by every card, so a vote shows as cast after a reload.
+let myVotesPromise: Promise<Set<number>> | null = null;
+let myVotesUserId: number | null = null;
+function loadMyHelpfulVotes(userId: number): Promise<Set<number>> {
+  if (!myVotesPromise || myVotesUserId !== userId) {
+    myVotesUserId = userId;
+    myVotesPromise = apiFetch<number[]>("/reviews/helpful/mine")
+      .then((ids) => new Set(ids))
+      .catch(() => new Set<number>());
+  }
+  return myVotesPromise;
+}
+
 interface ReviewCardProps {
   id: number;
   username: string;
@@ -235,7 +249,23 @@ export default function ReviewCard({
   const [liked, setLiked] = useState(false);
   const [likeCount, setLikeCount] = useState(helpfulVotes);
   const [reported, setReported] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState("");
+  const [actionNote, setActionNote] = useState("");
   const avg = avgRating(ratings);
+  const isOwnReview = !!authUser && authUser.username === username;
+
+  useEffect(() => {
+    if (!authUser) return;
+    let cancelled = false;
+    loadMyHelpfulVotes(authUser.id).then((ids) => {
+      if (!cancelled && ids.has(id)) setLiked(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [authUser, id]);
 
   // Fetch the batch's strain image for the small thumbnail next to the
   // strain name. The reviews endpoint doesn't include strain_image_url, so
@@ -320,24 +350,67 @@ export default function ReviewCard({
   }
 
   async function handleLike() {
+    setActionNote("");
+    if (!authUser) {
+      setActionNote("Sign in to mark reviews as helpful.");
+      return;
+    }
+    if (isOwnReview) {
+      setActionNote("You can't mark your own review as helpful.");
+      return;
+    }
+    const wasLiked = liked;
     try {
-      if (liked) {
+      if (wasLiked) {
         await apiFetch(`/reviews/${id}/helpful`, { method: "DELETE" });
-        setLiked(false);
         setLikeCount((c) => Math.max(0, c - 1));
       } else {
         await apiFetch(`/reviews/${id}/helpful`, { method: "POST" });
-        setLiked(true);
         setLikeCount((c) => c + 1);
       }
-    } catch {
-      // User not logged in or already voted — silently fail
+      setLiked(!wasLiked);
+      myVotesPromise?.then((ids) => {
+        if (wasLiked) ids.delete(id);
+        else ids.add(id);
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      // The server already has this vote (or never had it): match it
+      // rather than leaving the button out of step.
+      if (/already voted/i.test(msg)) setLiked(true);
+      else if (/vote not found/i.test(msg)) setLiked(false);
+      else setActionNote(msg || "Couldn't save your vote. Please try again.");
     }
   }
 
-  function handleReport() {
-    setReported(!reported);
-    // TODO: wire to backend report endpoint when built
+  async function handleReport() {
+    if (reported || reporting) return;
+    setActionNote("");
+    if (!authUser) {
+      setActionNote("Sign in to report a review.");
+      return;
+    }
+    const reason = reportReason;
+    setReporting(true);
+    try {
+      await apiFetch("/reports/", {
+        method: "POST",
+        body: JSON.stringify({
+          report_type: "other",
+          severity: "medium",
+          title: `Review #${id} reported (${strainName}, by ${username})`.slice(0, 200),
+          description: reason.trim() || "No reason given.",
+          page_path: typeof window !== "undefined" ? window.location.pathname : null,
+          user_agent: typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 500) : null,
+        }),
+      });
+      setReported(true);
+      setReportOpen(false);
+      setActionNote("Thanks. An admin will look at this review.");
+    } catch {
+      setActionNote("Couldn't send your report. Please try again.");
+    }
+    setReporting(false);
   }
 
   return (
@@ -624,8 +697,15 @@ export default function ReviewCard({
           </span>
           <div className="flex items-center gap-4">
           <button
-            onClick={handleReport}
-            className="flex items-center gap-1.5 text-xs transition hover:text-white"
+            type="button"
+            onClick={() => {
+              setActionNote("");
+              setReportOpen((o) => !o);
+            }}
+            disabled={reported}
+            aria-expanded={reportOpen}
+            aria-label={reported ? "Review reported" : "Report this review"}
+            className="flex items-center gap-1.5 text-xs transition hover:text-white disabled:cursor-default"
             style={{ color: reported ? "#f87171" : brand.textMuted }}
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -635,7 +715,9 @@ export default function ReviewCard({
           </button>
 
           <button
+            type="button"
             onClick={toggleComments}
+            aria-expanded={commentsOpen}
             className="flex items-center gap-1.5 text-xs font-medium transition hover:text-white"
             style={{ color: commentsOpen ? brand.secondary : brand.textMuted }}
           >
@@ -647,7 +729,11 @@ export default function ReviewCard({
           </button>
 
           <button
+            type="button"
             onClick={handleLike}
+            aria-pressed={liked}
+            aria-label={`${liked ? "Marked as helpful" : "Mark as helpful"} (${likeCount} ${likeCount === 1 ? "vote" : "votes"})`}
+            title={isOwnReview ? "This is your review" : "Helpful"}
             className="flex items-center gap-1.5 text-xs font-medium transition hover:text-white"
             style={{ color: liked ? brand.primary : brand.textMuted }}
           >
@@ -658,6 +744,46 @@ export default function ReviewCard({
           </button>
           </div>
         </div>
+
+        {reportOpen && !reported && (
+          <div
+            className="mt-3 flex flex-col gap-2 rounded-xl p-3 sm:flex-row sm:items-center"
+            style={{ backgroundColor: brand.bgDeep, border: `1px solid ${brand.textMuted}15` }}
+          >
+            <label htmlFor={`report-reason-${id}`} className="text-xs" style={{ color: brand.textMuted }}>
+              What&apos;s wrong?
+            </label>
+            <select
+              id={`report-reason-${id}`}
+              value={reportReason}
+              onChange={(e) => setReportReason(e.target.value)}
+              className="min-w-0 flex-1 rounded-lg px-2 py-2 text-xs text-white outline-none"
+              style={{ backgroundColor: brand.bgCard, border: `1px solid ${brand.textMuted}33` }}
+            >
+              <option value="">Choose a reason (optional)</option>
+              <option value="Spam or advertising">Spam or advertising</option>
+              <option value="Personal or identifying details">Personal or identifying details</option>
+              <option value="Abusive or offensive">Abusive or offensive</option>
+              <option value="Not a genuine review">Not a genuine review</option>
+              <option value="Something else">Something else</option>
+            </select>
+            <button
+              type="button"
+              onClick={handleReport}
+              disabled={reporting}
+              className="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition hover:opacity-90 disabled:opacity-40"
+              style={{ backgroundColor: "#f87171", color: brand.bgDeep }}
+            >
+              {reporting ? "Sending..." : "Send report"}
+            </button>
+          </div>
+        )}
+
+        {actionNote && (
+          <p className="mt-2 text-right text-[11px]" role="status" style={{ color: brand.textMuted }}>
+            {actionNote}
+          </p>
+        )}
 
         {/* ── Comments section ────────────────────────────────────────── */}
         {commentsOpen && (
@@ -723,6 +849,7 @@ export default function ReviewCard({
                   onChange={(e) => setCommentText(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter") handleSubmitComment(); }}
                   placeholder="Write a comment..."
+                  aria-label="Write a comment"
                   maxLength={500}
                   className="min-w-0 flex-1 rounded-lg px-3 py-2 text-xs text-white outline-none"
                   style={{ backgroundColor: brand.bgCard, border: `1px solid ${brand.textMuted}33` }}

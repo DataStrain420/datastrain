@@ -251,6 +251,7 @@ export default function SearchBar({
           onFocus={handleFocus}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
+          aria-label={placeholder || "Search"}
           className={`w-full rounded-xl border text-white placeholder-gray-500 outline-none transition focus:border-opacity-60 ${
             isLarge ? "py-4 pl-5 pr-14 text-base" : "py-1.5 pl-3 pr-8 text-sm"
           }`}
@@ -267,6 +268,8 @@ export default function SearchBar({
         >
           {isLarge ? (
             <button
+              type="button"
+              aria-label="Search"
               className="flex h-10 w-10 items-center justify-center rounded-lg transition hover:opacity-80"
               style={{ backgroundColor: brand.primary }}
               onClick={() => {

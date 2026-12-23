@@ -10,6 +10,7 @@ import Link from "next/link";
 import { strainHref } from "@/lib/strain-url";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import PageTitle from "@/components/PageTitle";
 import Navbar, { PublicNavActions } from "@/components/Navbar";
 import Footer from "@/components/Footer";
 
@@ -135,6 +136,7 @@ export default function BatchDetailPage() {
   return (
     <div className="min-h-screen">
       <Navbar rightSlot={<PublicNavActions />} showSearch />
+      <PageTitle title={`Batch ${card.batch_number}${card.strain_name ? ` (${card.strain_name})` : ""}`} />
 
       <main className="mx-auto max-w-7xl px-4 py-8">
         {/* ── Hero: card on left, batch-first info panel on right ────── */}
