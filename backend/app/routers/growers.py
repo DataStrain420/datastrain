@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models import Batch, Grower, Review, ReviewStatus, Strain
 from app.schemas.growers import GrowerRankedResponse, GrowerResponse
+from app.services.companies import public_company
 
 router = APIRouter(prefix="/growers", tags=["growers"])
 
@@ -23,7 +24,7 @@ async def list_growers(
     if country:
         query = query.where(Grower.country_of_origin == country)
     if verified is not None:
-        query = query.where(Grower.verified.is_(verified))
+        query = query.where(Grower.confirmed.is_(verified))
 
     if sort == "top-rated":
         avg_sub = (
@@ -60,7 +61,7 @@ async def list_growers(
 
     query = query.offset(skip).limit(limit)
     result = await db.execute(query)
-    return [GrowerResponse.model_validate(g) for g in result.scalars().unique().all()]
+    return [public_company(GrowerResponse, g) for g in result.scalars().unique().all()]
 
 
 @router.get("/top-rated", response_model=list[GrowerRankedResponse])
@@ -81,11 +82,11 @@ async def top_rated_growers(
     review_count = func.count(Review.id).label("review_count")
 
     stmt = (
-        select(Grower.id, Grower.name, Grower.logo_url, Grower.verified, avg_rating, review_count)
+        select(Grower.id, Grower.name, Grower.logo_url, Grower.confirmed, avg_rating, review_count)
         .join(Batch, Batch.grower_id == Grower.id)
         .join(Review, Review.batch_id == Batch.id)
         .where(Review.status == ReviewStatus.APPROVED.value)
-        .group_by(Grower.id, Grower.name, Grower.logo_url, Grower.verified)
+        .group_by(Grower.id, Grower.name, Grower.logo_url)
         .order_by(avg_rating.desc())
         .limit(limit)
     )
@@ -101,7 +102,7 @@ async def top_rated_growers(
                 id=g.id,
                 name=g.name,
                 logo_url=g.logo_url,
-                verified=g.verified,
+                verified=g.confirmed,
                 rank=i + 1,
                 avg_rating=0.0,
                 review_count=0,
@@ -114,7 +115,7 @@ async def top_rated_growers(
             id=row.id,
             name=row.name,
             logo_url=row.logo_url,
-            verified=row.verified,
+            verified=row.confirmed,
             rank=i + 1,
             avg_rating=round(float(row.avg_rating), 1),
             review_count=row.review_count,
@@ -128,4 +129,4 @@ async def get_grower(grower_id: int, db: AsyncSession = Depends(get_db)):
     grower = await db.get(Grower, grower_id)
     if not grower:
         raise HTTPException(status_code=404, detail="Grower not found")
-    return GrowerResponse.model_validate(grower)
+    return public_company(GrowerResponse, grower)

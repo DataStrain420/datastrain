@@ -31,7 +31,7 @@ function buildApiUrl(params: URLSearchParams): string {
 interface PharmacyData {
   id: number;
   name: string;
-  location: string;
+  location: string | null;
   website: string | null;
   logo_url: string | null;
   description: string | null;

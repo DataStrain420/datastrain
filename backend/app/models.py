@@ -12,8 +12,9 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    select,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.database import Base
 
@@ -638,3 +639,28 @@ class PasswordResetToken(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class CompanyConfirmation(Base):
+    """A grower, pharmacy or clinic whose contact details the company itself
+    has confirmed. No row = details and Verified badge stay hidden
+    (see services/companies.py)."""
+
+    __tablename__ = "company_confirmations"
+    __table_args__ = (UniqueConstraint("kind", "company_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)  # grower, pharmacy, clinic
+    company_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    confirmed_by: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+# Company.confirmed: read with the row, and usable in filters.
+for _kind, _model in (("grower", Grower), ("pharmacy", Pharmacy), ("clinic", Clinic)):
+    _model.confirmed = column_property(
+        select(CompanyConfirmation.id)
+        .where(CompanyConfirmation.kind == _kind, CompanyConfirmation.company_id == _model.id)
+        .correlate_except(CompanyConfirmation)
+        .exists()
+    )

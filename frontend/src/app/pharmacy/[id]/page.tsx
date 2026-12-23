@@ -12,7 +12,7 @@ import { apiFetch } from "@/lib/api";
 interface Pharmacy {
   id: number;
   name: string;
-  location: string;
+  location: string | null;
   website: string | null;
   logo_url: string | null;
   description: string | null;
@@ -99,9 +99,11 @@ export default function PharmacyProfilePage() {
                 </span>
               )}
             </div>
-            <p className="mt-1 text-sm" style={{ color: brand.textMuted }}>
-              {pharmacy.location}
-            </p>
+            {pharmacy.location && (
+              <p className="mt-1 text-sm" style={{ color: brand.textMuted }}>
+                {pharmacy.location}
+              </p>
+            )}
             {pharmacy.website && (
               <a
                 href={pharmacy.website}

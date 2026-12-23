@@ -6,7 +6,7 @@ import { brand } from "@/lib/brand";
 interface ClinicCardProps {
   id: number;
   name: string;
-  location: string;
+  location: string | null;
   verified: boolean;
   consultationFee: number | null;
   logoUrl?: string | null;
@@ -32,7 +32,7 @@ export default function ClinicCard({ id, name, location, verified, consultationF
         <img src={displayLogo} alt={name} className="h-full w-full object-cover" />
       </div>
       <p className="mb-1 text-sm font-semibold text-white">{name}</p>
-      <p className="text-xs" style={{ color: brand.textMuted }}>{location}</p>
+      {location && <p className="text-xs" style={{ color: brand.textMuted }}>{location}</p>}
       {consultationFee !== null && (
         <p className="mt-1 text-xs font-semibold" style={{ color: brand.secondary }}>
           £{consultationFee} initial consult

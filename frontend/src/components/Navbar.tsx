@@ -42,11 +42,12 @@ const strainsMega = {
   ],
 };
 
+// "Verified" and "By Location" links for companies were taken out while no company
+// has confirmed its details: they led to empty lists (see Admin > Companies).
 const growersMega = {
   featured: [
     { label: "Top Rated Growers", href: "/growers?sort=top-rated", icon: "\u{1F3C6}" },
     { label: "Most Strains", href: "/growers?sort=most-strains", icon: "\u{1F33F}" },
-    { label: "Verified Growers", href: "/growers?verified=true", icon: "\u{2705}" },
     { label: "View All Growers", href: "/growers", icon: "\u{1F3ED}" },
   ],
   byRegion: [
@@ -61,30 +62,14 @@ const growersMega = {
 
 const pharmaciesMega = {
   featured: [
-    { label: "Verified Pharmacies", href: "/pharmacies?verified=true", icon: "\u{2705}" },
     { label: "All Pharmacies", href: "/pharmacies", icon: "\u{1F3E5}" },
-  ],
-  byLocation: [
-    { label: "London", href: "/pharmacies?location=London", icon: "\u{1F4CD}" },
-    { label: "Essex", href: "/pharmacies?location=Essex", icon: "\u{1F4CD}" },
-    { label: "Cambridge", href: "/pharmacies?location=Cambridge", icon: "\u{1F4CD}" },
-    { label: "West Sussex", href: "/pharmacies?location=Sussex", icon: "\u{1F4CD}" },
-    { label: "Yorkshire", href: "/pharmacies?location=Yorkshire", icon: "\u{1F4CD}" },
   ],
 };
 
 const clinicsMega = {
   featured: [
-    { label: "Verified Clinics", href: "/clinics?verified=true", icon: "\u{2705}" },
     { label: "Most Affordable", href: "/clinics?sort=cheapest", icon: "\u{1F4B7}" },
     { label: "All Clinics", href: "/clinics", icon: "\u{1F469}\u{200D}\u{2695}\u{FE0F}" },
-  ],
-  byLocation: [
-    { label: "London", href: "/clinics?location=London", icon: "\u{1F4CD}" },
-    { label: "Online UK-wide", href: "/clinics?location=Online", icon: "\u{1F4BB}" },
-    { label: "Birmingham", href: "/clinics?location=Birmingham", icon: "\u{1F4CD}" },
-    { label: "Cambridge", href: "/clinics?location=Cambridge", icon: "\u{1F4CD}" },
-    { label: "Reading", href: "/clinics?location=Reading", icon: "\u{1F4CD}" },
   ],
 };
 
@@ -467,7 +452,7 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
               definition={sectionInfo.pharmacies.definition}
               expanded={openMenu === "pharmacies"}
               onToggle={() => toggleMenu("pharmacies")}
-              items={[...pharmaciesMega.featured, ...pharmaciesMega.byLocation]}
+              items={pharmaciesMega.featured}
               onNavigate={navigateTo}
             />
             <MobileNavSection
@@ -475,7 +460,7 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
               definition={sectionInfo.clinics.definition}
               expanded={openMenu === "clinics"}
               onToggle={() => toggleMenu("clinics")}
-              items={[...clinicsMega.featured, ...clinicsMega.byLocation]}
+              items={clinicsMega.featured}
               onNavigate={navigateTo}
             />
             <MobileNavSection
@@ -536,7 +521,6 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
             <MegaIntro section="pharmacies" onNavigate={navigateTo} />
             <div className="grid flex-1 grid-cols-2 gap-8">
             <MegaColumn title="Featured" items={pharmaciesMega.featured} onNavigate={navigateTo} />
-            <MegaColumn title="By Location" items={pharmaciesMega.byLocation} onNavigate={navigateTo} />
             </div>
           </div>
         </div>
@@ -552,7 +536,6 @@ export default function Navbar({ rightSlot, leftSlot, showSearch = false }: Navb
             <MegaIntro section="clinics" onNavigate={navigateTo} />
             <div className="grid flex-1 grid-cols-2 gap-8">
             <MegaColumn title="Featured" items={clinicsMega.featured} onNavigate={navigateTo} />
-            <MegaColumn title="By Location" items={clinicsMega.byLocation} onNavigate={navigateTo} />
             </div>
           </div>
         </div>

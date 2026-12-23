@@ -31,7 +31,7 @@ def _strain_to_response(strain: Strain, slugs: dict[int, str] | None = None) -> 
         grower_id=strain.grower_id,
         grower_name=strain.grower.name if strain.grower else None,
         grower_country=strain.grower.country_of_origin if strain.grower else None,
-        grower_verified=strain.grower.verified if strain.grower else None,
+        grower_verified=strain.grower.confirmed if strain.grower else None,
         submitted_by_id=strain.submitted_by_id,
         approved=strain.approved,
         approved_at=strain.approved_at,
@@ -383,10 +383,10 @@ async def get_strain_pharmacies(strain_id: int, db: AsyncSession = Depends(get_d
         {
             "id": p.id,
             "name": p.name,
-            "location": p.location,
+            "location": p.location if p.confirmed else None,
             "website": p.website,
             "logo_url": p.logo_url,
-            "verified": p.verified,
+            "verified": p.confirmed,
         }
         for p in result.scalars().all()
     ]
