@@ -57,6 +57,7 @@ async def list_batches(
     strain_id: int | None = None,
     grower_id: int | None = None,
     approved: str | None = Query(None, description="true, false, or empty/'all' for every batch"),
+    batch_number: str | None = Query(None, max_length=50, description="Exact batch number, any case"),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
@@ -73,6 +74,8 @@ async def list_batches(
         query = query.where(Batch.strain_id == strain_id)
     if grower_id:
         query = query.where(Batch.grower_id == grower_id)
+    if batch_number and batch_number.strip():
+        query = query.where(func.lower(Batch.batch_number) == batch_number.strip().lower())
     approved_flag = parse_approved_filter(approved)
     if approved_flag is not None:
         query = query.where(Batch.approved == approved_flag)
@@ -127,20 +130,41 @@ async def create_batch(
 @router.post("/submit", response_model=BatchResponse, status_code=201)
 async def submit_batch(
     data: BatchSubmit,
+    response: Response,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Patient-facing endpoint. Creates an unapproved batch (and optionally an
     unapproved strain) so a review can be attached to something admins can
     later approve."""
-    # Batch number must be unique — reject early with a clear message.
-    existing = await db.execute(
-        select(Batch).where(func.lower(Batch.batch_number) == data.batch_number.strip().lower())
-    )
-    if existing.scalars().first():
+    # Batch numbers are unique across the site. If this one is already
+    # here, say why rather than leaving the patient at a dead end.
+    existing = (
+        await db.execute(
+            select(Batch)
+            .options(
+                selectinload(Batch.strain),
+                selectinload(Batch.grower),
+                selectinload(Batch.terpene_profiles).selectinload(BatchTerpene.terpene),
+            )
+            .where(func.lower(Batch.batch_number) == data.batch_number.strip().lower())
+        )
+    ).scalars().first()
+    if existing:
+        if existing.grower_id != data.grower_id:
+            grower_name = existing.grower.name if existing.grower else "another grower"
+            raise HTTPException(
+                status_code=409,
+                detail=f"That batch number is listed under {grower_name}. Check you picked the right grower.",
+            )
+        if not existing.approved:
+            # Someone (maybe this patient, on an earlier try) already sent
+            # this batch in. Reuse it so the review can attach to it.
+            response.status_code = 200
+            return _batch_to_response(existing)
         raise HTTPException(
             status_code=409,
-            detail="A batch with that number already exists. Try searching for it instead.",
+            detail="That batch is already listed. Re-type the batch number to pick it.",
         )
 
     strain_id = data.strain_id

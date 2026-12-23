@@ -132,7 +132,7 @@ export default function AddBatchPanel({ growerId, batchNumber, onSubmitted }: Ad
         <div>
           <p className="text-sm font-bold text-white">Add this batch</p>
           <p className="text-xs" style={{ color: C.textMuted }}>
-            Submit it for admin approval — your review will be tied to it and both go live together.
+            Send it for admin approval. Your review goes up straight away with an “Unverified” badge, and counts towards the batch’s scores once an admin approves both.
           </p>
         </div>
       </div>
