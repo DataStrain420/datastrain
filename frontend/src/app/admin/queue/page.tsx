@@ -168,6 +168,51 @@ export default function AdminQueuePage() {
     }
   }
 
+  // Rejecting a sent-in strain or batch removes it (and the unapproved
+  // reviews on it), so it takes a second click to confirm.
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState("");
+
+  async function rejectSubmission(kind: "strains" | "batches", id: number) {
+    const key = `${kind}-${id}`;
+    setRemoveError("");
+    if (confirmRemove !== key) {
+      setConfirmRemove(key);
+      return;
+    }
+    setBusyId(id);
+    try {
+      await adminFetch(`/${kind}/${id}`, { method: "DELETE" });
+      setConfirmRemove(null);
+      await load();
+    } catch (err) {
+      setRemoveError(err instanceof Error ? err.message : "Couldn't reject it.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  function rejectButton(kind: "strains" | "batches", id: number, what: string) {
+    const confirming = confirmRemove === `${kind}-${id}`;
+    return (
+      <button
+        type="button"
+        onClick={() => rejectSubmission(kind, id)}
+        onBlur={() => confirming && setConfirmRemove(null)}
+        disabled={busyId === id}
+        aria-label={confirming ? `Confirm: remove this ${what}` : `Reject this ${what}`}
+        className="shrink-0 rounded-lg px-4 py-2 text-sm font-bold transition hover:opacity-90 disabled:opacity-40"
+        style={{
+          backgroundColor: confirming ? "#f87171" : "transparent",
+          color: confirming ? C.bgDeep : "#f87171",
+          border: "1px solid #f8717166",
+        }}
+      >
+        {confirming ? "Remove it?" : "Reject"}
+      </button>
+    );
+  }
+
   const tabs: { key: Tab; label: string; count: number }[] = [
     { key: "reviews", label: "Reviews", count: reviews.length },
     { key: "strains", label: "Strains", count: strains.length },
@@ -376,17 +421,26 @@ export default function AdminQueuePage() {
                   {s.strain_type}
                 </span>
               </div>
-              <button
-                onClick={() => approveStrain(s.id)}
-                disabled={busyId === s.id}
-                className="shrink-0 rounded-lg px-4 py-2 text-sm font-bold transition hover:opacity-90 disabled:opacity-40"
-                style={primaryBtn}
-              >
-                {busyId === s.id ? "..." : "Approve"}
-              </button>
+              <div className="flex shrink-0 gap-2">
+                {rejectButton("strains", s.id, "strain")}
+                <button
+                  onClick={() => approveStrain(s.id)}
+                  disabled={busyId === s.id}
+                  className="shrink-0 rounded-lg px-4 py-2 text-sm font-bold transition hover:opacity-90 disabled:opacity-40"
+                  style={primaryBtn}
+                >
+                  {busyId === s.id ? "..." : "Approve"}
+                </button>
+              </div>
             </div>
           ))}
         </div>
+      )}
+
+      {removeError && (tab === "strains" || tab === "batches") && (
+        <p className="mb-3 text-sm text-red-400" role="alert">
+          {removeError}
+        </p>
       )}
 
       {tab === "batches" && (
@@ -420,14 +474,17 @@ export default function AdminQueuePage() {
                 </span>
                 <span className="ml-2 text-sm text-white">{b.strain_name}</span>
               </div>
-              <button
-                onClick={() => approveBatch(b.id)}
-                disabled={busyId === b.id}
-                className="shrink-0 rounded-lg px-4 py-2 text-sm font-bold transition hover:opacity-90 disabled:opacity-40"
-                style={primaryBtn}
-              >
-                {busyId === b.id ? "..." : "Approve"}
-              </button>
+              <div className="flex shrink-0 gap-2">
+                {rejectButton("batches", b.id, "batch")}
+                <button
+                  onClick={() => approveBatch(b.id)}
+                  disabled={busyId === b.id}
+                  className="shrink-0 rounded-lg px-4 py-2 text-sm font-bold transition hover:opacity-90 disabled:opacity-40"
+                  style={primaryBtn}
+                >
+                  {busyId === b.id ? "..." : "Approve"}
+                </button>
+              </div>
             </div>
           ))}
         </div>
