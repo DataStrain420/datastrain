@@ -8,6 +8,7 @@ from sqlalchemy.orm import selectinload
 from app.auth import get_current_admin, get_current_user
 from app.database import get_db
 from app.models import Batch, BatchTerpene, ConditionRating, Review, ReviewStatus, Strain, Terpene, User
+from app.services.privacy import batches_matching_condition, batches_showing_conditions
 from app.schemas.batches import (
     BatchCardResponse,
     BatchCreate,
@@ -205,7 +206,7 @@ async def list_batch_cards(
     db: AsyncSession = Depends(get_db),
 ):
     """Return card data for batches, with filtering and sorting. One batch per strain."""
-    from app.models import ConditionRating, Strain
+    from app.models import Strain
 
     # Get one batch per strain (the most recent approved one)
     from sqlalchemy import distinct
@@ -255,14 +256,7 @@ async def list_batch_cards(
             )
         )
     if condition:
-        stmt = stmt.where(
-            Batch.id.in_(
-                select(Review.batch_id)
-                .join(ConditionRating, ConditionRating.review_id == Review.id)
-                .where(Review.status == ReviewStatus.APPROVED.value, ConditionRating.condition_name.ilike(condition))
-                .distinct()
-            )
-        )
+        stmt = stmt.where(Batch.id.in_(batches_matching_condition(condition)))
     if flavour:
         # Flavours are stored as a JSON-serialised list on Review.flavours,
         # so an ilike substring match is the cheapest cross-dialect approach.
@@ -446,6 +440,7 @@ class _RankContext:
                 Review.status == ReviewStatus.APPROVED.value,
                 Batch.approved.is_(True),
                 ConditionRating.condition_name == condition,
+                Review.batch_id.in_(batches_showing_conditions()),
             )
             .group_by(Review.batch_id)
             .order_by(func.avg(ConditionRating.efficacy_rating).desc())
@@ -662,7 +657,8 @@ async def _build_cards(batch_ids: list[int], db: AsyncSession) -> list[BatchCard
     )
     stats = {row[0]: tuple(row[1:]) for row in stats_result.all()}
 
-    # Most-reported condition per batch (one grouped query): tally per
+    # Most-reported condition per batch, left out while a batch has too few
+    # reviews (see services/privacy.py). One grouped query: tally per
     # (batch, condition) and keep the highest-count condition for each batch.
     cond_result = await db.execute(
         select(
@@ -673,6 +669,7 @@ async def _build_cards(batch_ids: list[int], db: AsyncSession) -> list[BatchCard
         .join(ConditionRating, ConditionRating.review_id == Review.id)
         .where(
             Review.batch_id.in_(batch_ids),
+            Review.batch_id.in_(batches_showing_conditions()),
             Review.status == ReviewStatus.APPROVED.value,
         )
         .group_by(Review.batch_id, ConditionRating.condition_name)
