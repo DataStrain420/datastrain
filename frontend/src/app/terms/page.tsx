@@ -49,7 +49,7 @@ export default function TermsPage() {
           </Section>
 
           <Section title="5. Moderation">
-            <p>All reviews are subject to moderation before publication. We reserve the right to reject, edit, or remove any content that violates these Terms, our community guidelines, or applicable law. Moderation decisions are final.</p>
+            <p>All reviews are moderated. New reviews appear straight away marked &quot;Unverified&quot; and only count towards scores once approved. We reserve the right to reject, edit, or remove any content that violates these Terms, our community guidelines, or applicable law. Moderation decisions are final.</p>
             <p>Repeated violations may result in temporary suspension or permanent termination of your account.</p>
           </Section>
 

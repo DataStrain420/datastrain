@@ -51,12 +51,12 @@ export default function PrivacyPolicyPage() {
 
           <Section title="4. How We Use Your Data">
             <p>We use your data to: operate and improve the platform; display your reviews and profile (subject to your privacy settings); generate anonymised aggregate statistics (e.g., &quot;78% of patients with anxiety found this strain helpful&quot;); calculate community rankings, kudos points, and emblems; send essential account notifications; and protect platform security.</p>
-            <p>We <strong className="text-white">never</strong> use your data for advertising, sell it to third parties, or share individual health data publicly. Only anonymised, aggregated statistics are displayed.</p>
+            <p>We <strong className="text-white">never</strong> use your data for advertising or sell it to third parties. Your reviews are shown on the site, but the conditions you were treating are only shown beside your review if you choose to make them public. Everywhere else, conditions only appear as grouped totals, and only once a strain has at least five approved reviews.</p>
           </Section>
 
           <Section title="5. Special Category Data Protection">
             <p>Medical condition data, efficacy ratings, and health-related review content are classified as special category data under UK GDPR Article 9. We apply additional protections:</p>
-            <p>Condition data is encrypted at the application level before storage. Individual condition ratings are never displayed publicly — only anonymised aggregates. You control visibility of health-related data through granular privacy toggles on your profile. Conditions default to <strong className="text-white">private</strong> on registration.</p>
+            <p>Access to the database is limited to the people who run DataStrain, and it is encrypted at rest by our database host. Conditions on a review are <strong className="text-white">private</strong> unless you tick the box to make them public, and your profile&apos;s conditions setting defaults to private when you register. Grouped condition totals are only shown once a strain has at least five approved reviews, so no single review can be picked out. You control what appears on your profile through the privacy toggles in your dashboard.</p>
           </Section>
 
           <Section title="6. Your Privacy Controls">
@@ -91,7 +91,7 @@ export default function PrivacyPolicyPage() {
           </Section>
 
           <Section title="10. Data Security">
-            <p>We implement appropriate technical and organisational measures including: TLS 1.2+ encryption for all data in transit; AES-256 encryption at rest for database storage; application-level encryption for sensitive health data; bcrypt password hashing; rate limiting on authentication endpoints; and regular security reviews.</p>
+            <p>We implement appropriate technical and organisational measures including: TLS encryption for all data in transit; encryption at rest for database storage, provided by our database host; bcrypt password hashing (we never store your password itself); access to the database and admin tools limited to the people who run DataStrain; and a limit on how many messages the contact form can send.</p>
           </Section>
 
           <Section title="11. Cookies">
