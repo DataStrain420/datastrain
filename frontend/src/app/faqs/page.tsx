@@ -45,12 +45,12 @@ const faqs: FAQ[] = [
   {
     category: "Reviews",
     question: "Why do I need to upload photos?",
-    answer: "Photos are mandatory to ensure review authenticity. They help other patients see the actual product quality and allow our moderation team to verify that reviews are genuine. We require three photos: the product itself, a close-up of the buds, and the packaging.",
+    answer: "Photos are mandatory to ensure review authenticity. They help other patients see the actual product quality and help our moderation team check that reviews are genuine. We require three photos: the product itself, a close-up of the buds, and the packaging.",
   },
   {
     category: "Reviews",
     question: "Are reviews moderated?",
-    answer: "Yes, every review enters a pending state and must be approved before it goes live. Our moderation team checks that reviews are genuine, photos don't contain identifiable information (like prescription labels or names), and content meets our community guidelines.",
+    answer: "Yes. New reviews appear straight away with an \"Unverified\" badge, and only count towards a batch's scores once our moderation team has approved them. We check that reviews are genuine, that photos don't show identifying details (like prescription labels or names), and that content meets our community guidelines. Anything that doesn't is removed.",
   },
   {
     category: "Reviews",
@@ -111,7 +111,7 @@ const faqs: FAQ[] = [
   {
     category: "Privacy & Security",
     question: "Is my medical data safe?",
-    answer: "Yes, we take data security extremely seriously. DataStrain stores special category health data under UK GDPR, which means we apply the highest level of protection. Sensitive health data like conditions is encrypted at the application level, and we never display individual condition data publicly — only anonymised aggregated statistics.",
+    answer: "We take it seriously. Health data counts as special category data under UK GDPR. All traffic is encrypted, the database is encrypted at rest by our host, and passwords are stored only as bcrypt hashes. The conditions on your review stay private unless you choose to make them public, and grouped condition totals only appear once a strain has at least five approved reviews. See our Privacy Policy for the details.",
   },
   {
     category: "Privacy & Security",
@@ -150,7 +150,7 @@ const faqs: FAQ[] = [
   {
     category: "General",
     question: "How do I report inappropriate content?",
-    answer: "Every review has a 'Report' button at the bottom. Click it to flag content that violates our community guidelines. Our moderation team will review the report and take appropriate action.",
+    answer: "Every review has a 'Report' button at the bottom. Click it, pick a reason, and send it. Our moderation team will look at the report and take appropriate action.",
   },
   {
     category: "General",

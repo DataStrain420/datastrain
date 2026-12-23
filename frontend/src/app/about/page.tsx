@@ -89,10 +89,10 @@ export default function AboutPage() {
           <div className="space-y-4">
             {[
               { icon: "\u{1F50D}", title: "Batch-Level Accuracy", desc: "Reviews are tied to specific batches with lab-tested THC/CBD percentages and terpene profiles — not just strain names. Because quality varies between batches." },
-              { icon: "\u{1F4F8}", title: "Photo Verified", desc: "Every review requires photos of the product. Our moderation team ensures reviews are genuine and no prescription-identifiable information is visible." },
+              { icon: "\u{1F4F8}", title: "Photo Verified", desc: "Every review requires photos of the product. Our moderation team checks reviews are genuine and removes anything showing prescription details." },
               { icon: "\u{1F3AF}", title: "Condition-Specific Ratings", desc: "Rate how well a strain helps with specific conditions like anxiety, insomnia, or chronic pain. Find what actually works for your needs." },
               { icon: "\u{1F91D}", title: "Community Driven", desc: "Earn kudos, unlock emblems, and build your reputation. The most helpful reviewers rise to the top through our trust-weighted ranking system." },
-              { icon: "\u{1F512}", title: "Privacy First", desc: "Your health data is sensitive. We encrypt condition data at the application level, and you control exactly what appears on your public profile with granular privacy toggles." },
+              { icon: "\u{1F512}", title: "Privacy First", desc: "Your health data is sensitive. The conditions on your reviews stay private unless you choose otherwise, and you control exactly what appears on your public profile with privacy toggles." },
               { icon: "\u{1FA7A}", title: "Patient-Only Platform", desc: "DataStrain is exclusively for UK medical cannabis patients with valid prescriptions. This isn&apos;t a lifestyle site — it&apos;s a medical tool built by patients, for patients." },
             ].map((item) => (
               <div key={item.title} className="flex gap-4">
