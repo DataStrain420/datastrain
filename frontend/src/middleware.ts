@@ -30,6 +30,11 @@ const PUBLIC_PATHS = new Set([
   // Old links to the retired access-password screen; it forwards to /login.
   "/preview-login",
   "/api/preview-login",
+  // Legal pages: anyone asked for their email (landing page, invite sign-up)
+  // must be able to read these before they hand it over.
+  "/privacy",
+  "/terms",
+  "/disclaimer",
 ]);
 
 export async function middleware(request: NextRequest) {
