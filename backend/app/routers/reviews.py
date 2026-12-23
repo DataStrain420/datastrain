@@ -319,6 +319,19 @@ async def delete_review(
 # ── List & detail ────────────────────────────────────────────────────────────
 
 
+@router.get("/helpful/mine", response_model=list[int])
+async def list_my_helpful_votes(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Ids of the reviews the current user has marked helpful, so review
+    cards can show the vote as already cast after a page reload."""
+    result = await db.execute(
+        select(HelpfulVote.review_id).where(HelpfulVote.user_id == current_user.id)
+    )
+    return list(result.scalars().all())
+
+
 @router.get("/mine", response_model=list[ReviewResponse])
 async def list_my_reviews(
     current_user: User = Depends(get_current_user),
@@ -395,6 +408,8 @@ async def cast_helpful_vote(
     review = await db.get(Review, review_id)
     if not review:
         raise HTTPException(status_code=404, detail="Review not found")
+    if review.user_id == current_user.id:
+        raise HTTPException(status_code=400, detail="You can't mark your own review as helpful")
 
     existing = await db.execute(
         select(HelpfulVote).where(
