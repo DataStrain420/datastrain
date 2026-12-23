@@ -656,6 +656,61 @@ class CompanyConfirmation(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
+# ─── Equipment & supplier reviews ────────────────────────────────────────────
+
+
+class GearKind(str, enum.Enum):
+    EQUIPMENT = "equipment"  # vaporisers, grinders, storage...
+    SUPPLIER = "supplier"  # the shops that sell them
+
+
+class GearListing(Base):
+    """A piece of equipment, or a shop that sells it, that patients can
+    review. Patients can send in a missing one with their review; it stays
+    hidden, along with its reviews, until an admin approves it."""
+
+    __tablename__ = "gear_listings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    category: Mapped[str] = mapped_column(String(40), nullable=False)
+    maker: Mapped[str | None] = mapped_column(String(120), nullable=True)  # equipment only
+    website: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    approved: Mapped[bool] = mapped_column(Boolean, default=False)
+    submitted_by_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    reviews: Mapped[list["GearReview"]] = relationship(back_populates="listing")
+
+
+class GearReview(Base):
+    __tablename__ = "gear_reviews"
+    __table_args__ = (
+        UniqueConstraint("user_id", "listing_id", name="uq_user_gear_review"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id"), nullable=False)
+    listing_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("gear_listings.id"), nullable=False, index=True
+    )
+    overall_rating: Mapped[int] = mapped_column(Integer, nullable=False)
+    # JSON object of 1-5 scores; the keys depend on the listing's kind
+    # (see services/gear.py).
+    ratings: Mapped[str] = mapped_column(Text, nullable=False)
+    written_narrative: Mapped[str] = mapped_column(Text, nullable=False)
+    photo_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    status: Mapped[str] = mapped_column(String(10), default=ReviewStatus.PENDING.value)
+    rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    user: Mapped["User"] = relationship()
+    listing: Mapped["GearListing"] = relationship(back_populates="reviews")
+
+
 # Company.confirmed: read with the row, and usable in filters.
 for _kind, _model in (("grower", Grower), ("pharmacy", Pharmacy), ("clinic", Clinic)):
     _model.confirmed = column_property(
